@@ -96,6 +96,12 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
   while (!done && Date.now() - t0 < 150000) { await new Promise(r => setTimeout(r, 500)); done = await page.evaluate(() => !document.getElementById('overlay').classList.contains('hide') && document.getElementById('resultBox').style.display !== 'none'); }
   await page.screenshot({ path: out + '/shot_result.png' });
   const aiGame = { finished: done, secs: Math.round((Date.now() - t0) / 1000), shots: await page.evaluate(() => window.__game.m.shots) };
+  const hiCards = await page.evaluate(() => document.querySelectorAll('#resHi .hi').length);
+  await page.click('#btnReplay'); await new Promise(r => setTimeout(r, 600));
+  const inReplay = await page.evaluate(() => window.__game.mode === 'replay');
+  await page.screenshot({ path: out + '/shot_replay.png' });
+  let backRes = false; for (let i = 0; i < 40 && !backRes; i++) { await new Promise(r => setTimeout(r, 250)); backRes = await page.evaluate(() => window.__game.mode === 'match' && document.getElementById('resultBox').style.display !== 'none' && !document.getElementById('overlay').classList.contains('hide')); }
+  aiGame.highlights = hiCards; aiGame.replay = inReplay && backRes;
   await page.evaluate(() => document.getElementById('btnToMenu').click());
 
   // 증강: 선택 화면 → 카드 고르기 → 액티브 사용 (UI 클릭)
@@ -138,5 +144,5 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
 
   console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin, match, aiGame, augUI, ffa }, null, 1));
   await browser.close();
-  process.exit(errors.length || !Object.values(augUI).every(Boolean) || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
+  process.exit(errors.length || !Object.values(augUI).every(Boolean) || aiGame.highlights !== 3 || !aiGame.replay || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
 })();
