@@ -44,10 +44,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(500);
   ok(await C2.page.evaluate(() => document.getElementById('lobbyChat').textContent.includes('안녕!')), '채팅이 다른 참가자에게 전달');
   await H.page.screenshot({ path: out + '/multi_lobby.png' });
+  const order0 = await H.page.evaluate(() => window.__game.Net.lobby.slots.map(x => x && x.name).join());
+  await H.page.click('#btnSwap'); await sleep(400);
+  const swapped = await C1.page.evaluate(() => window.__game.Net.lobby.slots.map(x => x && x.name).join());
+  ok(swapped !== order0 && /^철수,방장/.test(swapped), '흑백 바꾸기 → 참가자 화면에도 반영', order0 + ' → ' + swapped);
+  await H.page.click('#btnSwap'); await sleep(300);
+  await H.page.click('.seg[data-k="lfirst"] button[data-v="1"]'); await sleep(300);
   await H.page.click('#btnLobbyStart');
   await sleep(1500);
   const started = await Promise.all([H, C1, C2].map(x => x.page.evaluate(() => window.__game.mode === 'match' && !!window.__game.m)));
   ok(started.every(Boolean), '방장이 시작 → 전원 대국 화면');
+  const firsts = await Promise.all([H, C1, C2].map(x => x.page.evaluate(() => window.__game.Rules.curOwner(window.__game.m))));
+  ok(firsts.every(f => f === 1), '선공 옵션 "백 먼저" → 전원 백 선공', JSON.stringify(firsts));
   if (process.env.DBG){ for (let k=0;k<6;k++){ await sleep(2000); for (const [nm,x] of [['H',H],['C1',C1],['C2',C2]]) console.log(nm, await x.page.evaluate(() => { const g=window.__game, m=g.m; return JSON.stringify({mode:g.mode, turn:m.turn, pend:!!m.pending, pick:m.picking&&{who:m.picking.who,done:m.picking.done}, shots:m.shots, players:m.players.map(p=>p.type+':'+(p.cid||'')), me:g.Net.myCid, q:g.Net.queue.length, ap:g.Net.applied, seq:g.Net.seq, ov:document.getElementById('overlay').className}); })); } console.log(JSON.stringify(errors)); process.exit(0); }
   // 몇 샷 진행
   const settled = async (p) => p.page.evaluate(() => window.__game.Net.settleNo);

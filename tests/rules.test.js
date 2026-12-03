@@ -78,6 +78,10 @@ console.log('[3] 규칙 테스트');
   ok(JSON.stringify(a) === JSON.stringify(b) && P.findStone(m.wd, a.id).owner === 0 && a.p <= 300 && !R.canShoot(m, a), '시간 초과 랜덤 튕김: 같은 시드 같은 결과, 내 알, 약하게', JSON.stringify(a));
 }
 
+{ // 선공 옵션
+  const a = R.newMatch({ count: 5, seed: 1, augments: false, first: 1 }), b = R.newMatch({ mode: 'team', count: 5, seed: 1, augments: false, first: 1, players: [{type:'ai'},{type:'ai'},{type:'ai'},{type:'ai'}] }), c = R.newMatch({ count: 5, seed: 1, augments: false });
+  ok(a.turn === 1 && R.curOwner(a) === 1 && b.turn === 1 && R.curOwner(b) === 1 && c.turn === 0, '선공 옵션: 백 먼저 (1대1·팀전), 기본은 흑');
+}
 console.log('[4] AI 대전 (난이도별 1판씩 끝까지 + 강약 비교 2판)');
 function play(l0, l1, seed, count) {
   const m = R.newMatch({ count: count || 8, seed, augments: false, players: [{ type: 'ai', level: l0 }, { type: 'ai', level: l1 }] });

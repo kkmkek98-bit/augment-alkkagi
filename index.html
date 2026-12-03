@@ -185,7 +185,9 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
       <div class="opt"><span>상대</span><div class="seg" data-k="opp">
         <button data-v="human">둘이서 (같은 화면)</button><button data-v="easy">AI 쉬움</button><button data-v="normal" class="on">AI 보통</button><button data-v="hard">AI 어려움</button></div></div>
       <div class="opt" id="colorRow"><span>내 알</span><div class="seg" data-k="color">
-        <button data-v="0" class="on">흑 (선공)</button><button data-v="1">백 (후공)</button></div></div>
+        <button data-v="0" class="on">흑</button><button data-v="1">백</button></div></div>
+      <div class="opt" id="firstRow"><span>선공</span><div class="seg" data-k="first">
+        <button data-v="0" class="on">흑 먼저</button><button data-v="1">백 먼저</button><button data-v="r">무작위</button></div></div>
       <div class="opt"><span>알 개수</span><div class="seg" data-k="count">
         <button data-v="4">4개</button><button data-v="5" class="on">5개</button><button data-v="6">6개</button></div></div>
       <div class="opt"><span>증강</span><div class="seg" data-k="aug">
@@ -214,6 +216,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
         <div class="opt"><span>모드</span><div class="seg" data-k="lmode"><button data-v="1v1" class="on">1대1</button><button data-v="team">팀전 2대2</button><button data-v="ffa">난전</button></div></div>
         <div class="opt" id="lnRow" style="display:none"><span>인원</span><div class="seg" data-k="ln"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6">6</button></div></div>
         <div class="opt" id="lcountRow"><span>알 개수</span><div class="seg" data-k="lcount"><button data-v="4">4</button><button data-v="5" class="on">5</button><button data-v="6">6</button></div></div>
+        <div class="opt" id="lfirstRow"><span>선공</span><div class="seg" data-k="lfirst"><button data-v="0" class="on">흑 먼저</button><button data-v="1">백 먼저</button><button data-v="r">무작위</button></div><button class="btn mini" id="btnSwap">🔄 흑백 바꾸기</button></div>
         <div class="opt"><span>빈자리 AI</span><div class="seg" data-k="lai"><button data-v="easy">쉬움</button><button data-v="normal" class="on">보통</button><button data-v="hard">어려움</button></div></div>
         <div class="opt"><span>증강 · 한 번 더</span><div class="seg" data-k="laug"><button data-v="1" class="on">증강 켬</button><button data-v="0">끔</button></div><div class="seg" data-k="lchain"><button data-v="1" class="on">한 번 더 켬</button><button data-v="0">끔</button></div></div>
       </div>
@@ -239,7 +242,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
       </div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v11</div>
+  <div id="version">augment-alkkagi v12</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -699,6 +702,8 @@ var Rules = (function(){
       usedChain:fill(nO,false), unyDone:fill(nO,false), lostTotal:fill(nO,0), nextId:range(nO).map(function(q){ return q*100+50; }), eliminated:fill(nO,false),
       stats:{ shots:fill(nP,0), knocked:fill(nP,0), selfOut:fill(nP,0), bestStreak:fill(nP,0), maxPower:fill(nP,0), augUsed:players.map(function(){ return {}; }), credit:players.map(function(){ return {}; }) } };
     layout(m);
+    // 선공: 1대1·팀전은 색(0=흑,1=백), 난전은 플레이어 번호
+    if (o.first!=null){ for (var fp=0;fp<nP;fp++){ if (nO===2 ? players[fp].owner===o.first : fp===o.first){ m.turn=fp; break; } } }
     if (m.augOn) startPick(m,1,range(nP));
     return m;
   }
@@ -1309,9 +1314,10 @@ function startMatch(o){
   if (mode0==='1v1'){ players=[{type:'human'},{type:'human'}]; if (o.opp!=='human') players[1-(o.color||0)]={type:'ai',level:o.opp}; }
   else if (mode0==='team'){ var lv=o.opp==='human'?'normal':o.opp; players=[{type:'ai',level:lv},{type:'ai',level:lv},{type:'ai',level:lv},{type:'ai',level:lv}]; players[o.color||0]={type:'human'}; }
   else { var n=o.n||4, lv2=o.opp==='human'?'normal':o.opp; for (var i=0;i<n;i++) players.push({type:'ai',level:lv2}); players[0]={type:'human'}; }
-  m=Rules.newMatch({mode:mode0, count:mode0==='ffa'?undefined:o.count, chain:o.chain, augments:o.aug!==false, seed:(o.seed||(Date.now()^Math.floor(Math.random()*1e9)))>>>0, players:players});
+  var first=mode0==='ffa'?0:(o.first==='r'?(Math.random()<0.5?0:1):(+o.first||0));
+  m=Rules.newMatch({mode:mode0, first:first, count:mode0==='ffa'?undefined:o.count, chain:o.chain, augments:o.aug!==false, seed:(o.seed||(Date.now()^Math.floor(Math.random()*1e9)))>>>0, players:players});
   mode='match'; world=m.wd; history=[]; clearFx(); resultShown=false; overT=0;
-  matchUI(); log('대국 시작 — '+modeText()+' · 알 '+m.count+'개');
+  matchUI(); log('대국 시작 — '+modeText()+' · 알 '+m.count+'개 · '+ownerName(m.players[m.turn].owner)+' 선공');
   hideOverlay(); updateHud(); renderAug(); if (!checkPick()) beginTurn();
 }
 function matchUI(){
@@ -1511,7 +1517,7 @@ function getName(){ var v=(document.getElementById('nameIn').value||'').trim().s
 // ---------- 방장 ----------
 function hostCreate(){
   netReset(); Net.role='host'; Net.myCid=myCid(); Net.myName=getName(); Net.code=randCode();
-  Net.lobby={ mode:'1v1', n:2, count:5, aug:true, chain:true, ai:'normal', slots:[{cid:Net.myCid, name:Net.myName}, null] };
+  Net.lobby={ mode:'1v1', n:2, count:5, aug:true, chain:true, ai:'normal', first:'0', hostCid:Net.myCid, slots:[{cid:Net.myCid, name:Net.myName}, null] };
   showLobby(); lobbyStatus('방 만드는 중…');
   var peer=new Peer(NET_PREFIX+Net.code, peerOpts()); Net.peer=peer;
   peer.on('open',function(){ lobbyStatus('친구에게 초대 링크를 보내세요!'); renderLobby(); });
@@ -1565,7 +1571,8 @@ function sendSnap(conn){ if (!conn) return; if (m.pending){ Net.needSnap=Net.nee
 function pushLobby(){ broadcast({t:'lobby', lobby:Net.lobby}); renderLobby(); }
 function hostStart(){
   var L=Net.lobby, players=L.slots.map(function(s,i){ return s ? {type:'human', cid:s.cid, name:s.name} : {type:'ai', level:L.ai, name:''}; });
-  var cfg={ mode:L.mode, count:L.mode==='ffa'?Rules.ffaCount(players.length):L.count, chain:L.chain, augments:L.aug, seed:(Date.now()^Math.floor(Math.random()*1e9))>>>0, players:players };
+  var seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0, first=L.mode==='ffa'?0:(L.first==='r'?(seed>>>3)&1:+L.first||0);
+  var cfg={ mode:L.mode, first:first, count:L.mode==='ffa'?Rules.ffaCount(players.length):L.count, chain:L.chain, augments:L.aug, seed:seed, players:players };
   Net.started=true; Net.seq=0; Net.settleNo=0;
   broadcast({t:'start', cfg:cfg}); beginNetMatch(cfg);
 }
@@ -1675,6 +1682,7 @@ function netSettled(){
   else { Net.myHashes[Net.settleNo]=h; checkHash(Net.settleNo); }
 }
 function beginNetMatch(cfg){
+  setTimeout(function(){ if (m) log(ownerName(m.players[m.turn].owner)+' 선공'); },0);
   lastOpts=null; mode='match';
   m=Rules.newMatch(cfg); world=m.wd; history=[]; clearFx(); resultShown=false; overT=0;
   matchUI(); log('대국 시작 — '+modeText()+' · 방 '+Net.code);
@@ -1692,14 +1700,15 @@ function renderLobby(){
   document.getElementById('lobbyLink').value=inviteLink();
   document.getElementById('lobbyHostOpts').style.display=host?'':'none';
   document.getElementById('btnLobbyStart').style.display=host?'':'none';
-  ['lmode','ln','lcount','laug','lchain','lai'].forEach(function(k){ var seg=document.querySelector('.seg[data-k="'+k+'"]'); if (!seg) return;
-    var v={lmode:L.mode, ln:String(L.n), lcount:String(L.count), laug:L.aug?'1':'0', lchain:L.chain?'1':'0', lai:L.ai}[k];
+  ['lmode','ln','lcount','laug','lchain','lai','lfirst'].forEach(function(k){ var seg=document.querySelector('.seg[data-k="'+k+'"]'); if (!seg) return;
+    var v={lmode:L.mode, ln:String(L.n), lcount:String(L.count), laug:L.aug?'1':'0', lchain:L.chain?'1':'0', lai:L.ai, lfirst:String(L.first||'0')}[k];
     seg.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); });
   document.getElementById('lnRow').style.display=L.mode==='ffa'?'':'none';
+  document.getElementById('lfirstRow').style.display=L.mode==='ffa'?'none':'';
   document.getElementById('lcountRow').style.display=L.mode==='ffa'?'none':'';
   var html='', nO=L.mode==='ffa'?L.slots.length:2;
   L.slots.forEach(function(s,i){ var o=L.mode==='ffa'?i:(L.mode==='team'?i%2:i), col=ownerCss(o,nO);
-    html+='<div class="slot"><span class="badge" style="background:'+col+'">'+(i+1)+'</span><span class="sname">'+(s?esc(s.name)+(s.cid===Net.myCid?' (나)':'')+(i===0?' 👑':''):'<i>빈자리 → AI</i>')+'</span>'+
+    html+='<div class="slot"><span class="badge" style="background:'+col+'">'+(i+1)+'</span><span class="sname">'+(s?esc(s.name)+(s.cid===Net.myCid?' (나)':'')+(s.cid===(L.hostCid||'')?' 👑':''):'<i>빈자리 → AI</i>')+'</span>'+
       '<span class="steam">'+(L.mode==='team'?(o?'백팀':'흑팀'):ownerNameN(o,nO))+'</span></div>'; });
   document.getElementById('lobbySlots').innerHTML=html;
   document.getElementById('lobbyTitle').textContent=MODE_NAME[L.mode]+(L.mode==='ffa'?' '+L.n+'인':'');
@@ -2189,18 +2198,22 @@ document.getElementById('mute').onchange=function(e){ Sfx.setMute(e.target.check
 document.querySelectorAll('.seg').forEach(function(seg){ seg.addEventListener('click',function(e){ var b=e.target.closest('button'); if (!b) return;
   seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on',x===b); }); }); });
 function segVal(k){ return document.querySelector('.seg[data-k="'+k+'"] button.on').dataset.v; }
-document.getElementById('btnStart').onclick=function(){ Sfx.init(); startMatch({mode:segVal('mode'), n:+segVal('ffan'), opp:segVal('opp'), color:+segVal('color'), count:+segVal('count'), chain:segVal('chain')==='1', aug:segVal('aug')==='1'}); };
+document.getElementById('btnStart').onclick=function(){ Sfx.init(); startMatch({mode:segVal('mode'), n:+segVal('ffan'), opp:segVal('opp'), color:+segVal('color'), first:segVal('first'), count:+segVal('count'), chain:segVal('chain')==='1', aug:segVal('aug')==='1'}); };
 document.querySelector('.seg[data-k="mode"]').addEventListener('click',function(){ var md=segVal('mode');
-  document.getElementById('ffanRow').style.display=md==='ffa'?'':'none'; document.getElementById('colorRow').style.display=md==='ffa'?'none':'';
+  document.getElementById('ffanRow').style.display=md==='ffa'?'':'none'; document.getElementById('colorRow').style.display=md==='ffa'?'none':''; document.getElementById('firstRow').style.display=md==='ffa'?'none':'';
   document.querySelector('.seg[data-k="opp"] button[data-v="human"]').style.display=md==='1v1'?'':'none';
   if (md!=='1v1' && segVal('opp')==='human') document.querySelector('.seg[data-k="opp"] button[data-v="normal"]').click(); });
 document.getElementById('btnHost').onclick=function(){ Sfx.init(); hostCreate(); };
 document.getElementById('btnJoin').onclick=function(){ Sfx.init(); var c=(document.getElementById('codeIn').value||'').trim(); if (c.length<4){ document.getElementById('menuMsg').textContent='방 코드를 입력하세요'; return; } clientJoin(c); };
 document.getElementById('btnCopy').onclick=function(){ var el=document.getElementById('lobbyLink'); el.select(); try{ navigator.clipboard.writeText(el.value); }catch(e){ document.execCommand('copy'); } lobbyStatus('링크를 복사했어요! 친구에게 보내세요'); };
+document.getElementById('btnSwap').onclick=function(){ if (!isHost()) return; var L=Net.lobby, sl=L.slots;
+  if (L.mode==='1v1') L.slots=[sl[1],sl[0]]; else if (L.mode==='team') L.slots=[sl[1],sl[0],sl[3],sl[2]]; else return;
+  pushLobby(); lobbyStatus('흑백을 바꿨어요'); };
 document.getElementById('btnLobbyStart').onclick=function(){ if (isHost()) hostStart(); };
 document.getElementById('btnLobbyLeave').onclick=function(){ netReset(); showMenu(); };
 document.getElementById('lobbyHostOpts').addEventListener('click',function(e){ var b=e.target.closest('button'); if (!b||!isHost()) return; var seg=b.closest('.seg'); if (!seg) return;
   var L=Net.lobby, k=seg.dataset.k, v=b.dataset.v;
+  if (k==='lfirst') L.first=v;
   if (k==='lmode'){ L.mode=v; L.n=v==='ffa'?Math.max(3,L.n):L.n; } if (k==='ln') L.n=+v; if (k==='lcount') L.count=+v; if (k==='laug') L.aug=v==='1'; if (k==='lchain') L.chain=v==='1'; if (k==='lai') L.ai=v;
   if (k==='lmode'||k==='ln') resizeSlots(); pushLobby(); });
 document.getElementById('lobbyChatIn').addEventListener('keydown',function(e){ if (e.key==='Enter') sendChat('lobbyChatIn'); });

@@ -104,6 +104,13 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
   aiGame.highlights = hiCards; aiGame.replay = inReplay && backRes;
   await page.evaluate(() => document.getElementById('btnToMenu').click());
 
+  // 선공 옵션 (오프라인): 백 먼저
+  await page.evaluate(() => { document.getElementById('btnMenu').click(); });
+  await page.click('.seg[data-k="first"] button[data-v="1"]'); await page.click('.seg[data-k="aug"] button[data-v="0"]'); await page.click('#btnStart'); await new Promise(r => setTimeout(r, 300));
+  const firstWhite = await page.evaluate(() => window.__game.Rules.curOwner(window.__game.m) === 1);
+  await page.evaluate(() => { document.getElementById('btnMenu').click(); }); await page.click('.seg[data-k="first"] button[data-v="0"]');
+  match.firstWhite = firstWhite;
+
   // 증강: 선택 화면 → 카드 고르기 → 액티브 사용 (UI 클릭)
   await page.evaluate(() => document.getElementById('btnToMenu').click());
   await page.click('.seg[data-k="aug"] button[data-v="1"]'); await page.click('#btnStart');
@@ -146,5 +153,5 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
 
   console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin, match, aiGame, augUI, ffa }, null, 1));
   await browser.close();
-  process.exit(errors.length || !Object.values(augUI).every(Boolean) || aiGame.highlights !== 3 || !aiGame.replay || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
+  process.exit(errors.length || !match.firstWhite || !Object.values(augUI).every(Boolean) || aiGame.highlights !== 3 || !aiGame.replay || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
 })();
