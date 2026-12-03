@@ -14,6 +14,9 @@ const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('file://' + file, { waitUntil: 'load' });
   await new Promise(r => setTimeout(r, 800));
+  await page.screenshot({ path: out + '/shot_menu.png' });
+  await page.click('#btnPractice');
+  await new Promise(r => setTimeout(r, 300));
   await page.screenshot({ path: out + '/shot_start.png' });
 
   // 실제 마우스로 흑돌(id 3)을 아래로 당겨 위로 발사
@@ -61,12 +64,40 @@ const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
   const fin = { maxZoom: Math.max(...samples.map(s => s.z)), bannerShown: samples.some(s => s.after !== null && s.after > 1),
     endedClean: await page.evaluate(() => window.__game.cine === null && window.__game.camera().z === 1) };
 
+  // 대국: 사람(흑) vs AI 보통 — 실제 마우스 샷 → AI 응수 → 시간 초과
+  await page.evaluate(() => { document.getElementById('btnMenu').click(); });
+  await page.click('.seg[data-k="opp"] button[data-v="normal"]'); await page.click('#btnStart');
+  await new Promise(r => setTimeout(r, 400));
+  await page.screenshot({ path: out + '/shot_match_start.png' });
+  const p3 = await page.evaluate(() => { const g = window.__game, s = g.P.findStone(g.world, 4), p = g.w2s(s.x, s.y);
+    const r = document.getElementById('board').getBoundingClientRect(); return { x: r.left + p.x * r.width / 1230, y: r.top + p.y * r.height / 930 }; });
+  await page.mouse.move(p3.x, p3.y); await page.mouse.down(); await page.mouse.move(p3.x - 5, p3.y + 140, { steps: 5 }); await page.mouse.up();
+  let aiShot = false;
+  for (let i = 0; i < 80 && !aiShot; i++) { await new Promise(r => setTimeout(r, 100)); aiShot = await page.evaluate(() => window.__game.m.stats.shots[1] > 0 || window.__game.m.over); }
+  await new Promise(r => setTimeout(r, 400));
+  await page.screenshot({ path: out + '/shot_match_ai.png' });
+  let backToHuman = false;
+  for (let i = 0; i < 60 && !backToHuman; i++) { await new Promise(r => setTimeout(r, 100)); backToHuman = await page.evaluate(() => { const m = window.__game.m; return m.over || (m.turn === 0 && !m.pending); }); }
+  const tBefore = await page.evaluate(() => window.__game.m.stats.shots[0]);
+  await page.evaluate(() => { window.__game.setTurnTime(0.2); });
+  await new Promise(r => setTimeout(r, 700));
+  const timeoutFired = await page.evaluate(t => window.__game.m.over || window.__game.m.stats.shots[0] > t, tBefore);
+  const match = { humanShot: await page.evaluate(() => window.__game.m.stats.shots[0]), aiShot, timeoutFired };
+
+  // AI 대 AI 한 판 끝까지 (결과 화면까지)
+  await page.evaluate(() => { const g = window.__game; g.startMatch({ opp: 'hard', color: 0, count: 5, chain: true }); g.m.players[0] = { type: 'ai', level: 'normal' }; g.kick(); });
+  let done = false, t0 = Date.now();
+  while (!done && Date.now() - t0 < 150000) { await new Promise(r => setTimeout(r, 500)); done = await page.evaluate(() => !document.getElementById('overlay').classList.contains('hide') && document.getElementById('resultBox').style.display !== 'none'); }
+  await page.screenshot({ path: out + '/shot_result.png' });
+  const aiGame = { finished: done, secs: Math.round((Date.now() - t0) / 1000), shots: await page.evaluate(() => window.__game.m.shots) };
+  await page.evaluate(() => document.getElementById('btnToMenu').click());
+
   // 작은 창 대응
   await page.setViewport({ width: 1280, height: 720 });
   await new Promise(r => setTimeout(r, 1500));
   await page.screenshot({ path: out + '/shot_small.png' });
 
-  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin }, null, 1));
+  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin, match, aiGame }, null, 1));
   await browser.close();
-  process.exit(errors.length || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
+  process.exit(errors.length || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
 })();

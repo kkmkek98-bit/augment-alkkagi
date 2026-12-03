@@ -18,7 +18,7 @@ body{background:
   radial-gradient(1200px 700px at 50% 40%,#33406b 0%,#20294a 60%,#161c35 100%)}
 #stage{position:absolute;left:0;top:0;width:1600px;height:1000px;transform-origin:0 0}
 #board{position:absolute;left:0;top:70px;width:1230px;height:930px;cursor:default}
-#topbar{position:absolute;left:16px;top:12px;width:1198px;height:52px;display:flex;align-items:center;gap:14px;
+#topbar{position:absolute;z-index:1;left:16px;top:12px;width:1198px;height:52px;display:flex;align-items:center;gap:14px;
   background:var(--hanji);border:4px solid var(--navy);border-radius:18px;padding:0 16px;box-shadow:0 5px 0 var(--navy),0 0 0 3px rgba(246,239,224,.18)}
 #topbar .title{font-size:26px;letter-spacing:1px}
 #topbar .title b{color:var(--red)}
@@ -50,6 +50,23 @@ input[type=range]{width:150px;accent-color:var(--navy)}
 .help b{font-family:var(--font);font-weight:normal;color:var(--red)}
 .toggle{display:flex;align-items:center;gap:8px;font-size:17px;cursor:pointer}
 .toggle input{width:20px;height:20px;accent-color:var(--navy)}
+#overlay{position:absolute;left:0;top:0;width:1600px;height:1000px;background:rgba(12,16,36,.6);display:flex;align-items:center;justify-content:center;z-index:5}
+#overlay.hide{display:none}
+.modal{background:var(--hanji);border:5px solid var(--navy);border-radius:28px;box-shadow:0 9px 0 var(--navy),0 0 0 4px rgba(246,239,224,.2);padding:26px 36px 30px;width:660px;position:relative}
+.modal h2{margin:0 0 4px;font-size:46px;font-weight:normal;text-align:center}
+.modal h2 b{color:var(--red);font-weight:normal}
+.modal .sub{text-align:center;color:#6a5a3c;font-size:18px;margin-bottom:18px}
+.opt{display:flex;align-items:center;justify-content:space-between;margin:12px 0;font-size:21px}
+.seg{display:flex;gap:8px}
+.seg button{font-family:var(--font);font-size:18px;color:var(--navy);background:#fffaf0;border:3px solid var(--navy);border-radius:12px;padding:6px 12px;cursor:pointer;box-shadow:0 3px 0 var(--navy)}
+.seg button.on{background:var(--navy);color:#fff}
+.seg button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--navy)}
+.modal .btns{justify-content:center;margin-top:22px}
+.modal .btn{font-size:24px;padding:10px 26px}
+table.stats{width:100%;border-collapse:collapse;font-size:19px;margin-top:6px}
+table.stats td,table.stats th{padding:6px 8px;border-bottom:2px dashed #cdbf9f;text-align:center;font-weight:normal}
+table.stats td:first-child{text-align:left;color:#6a5a3c}
+#timerBar{position:absolute;left:30px;right:30px;bottom:-4px;height:6px;border-radius:3px;background:var(--green);transform-origin:left;display:none}
 #version{position:absolute;right:20px;bottom:8px;color:#8d97bd;font-size:13px;font-family:sans-serif}
 </style>
 </head>
@@ -58,24 +75,31 @@ input[type=range]{width:150px;accent-color:var(--navy)}
   <div id="topbar">
     <div class="title">증강 <b>알까기</b></div>
     <div class="dancheong"></div>
-    <div style="font-size:16px;color:#6a5a3c">1단계 · 손맛 확인용 v3</div>
+    <div id="modeLabel" style="font-size:16px;color:#6a5a3c">2단계 · 1대1</div>
     <div id="turnBox">
-      <span id="turnText">흑 차례</span><span id="turnIcon" class="stoneIcon black"></span>
+      <span id="turnText">흑 차례</span><span id="turnIcon" class="stoneIcon black"></span><span id="timer" style="min-width:52px;text-align:right"></span>
       <span style="width:14px"></span>
-      <span class="stoneIcon black"></span><span class="count" id="cntB"></span>
-      <span class="stoneIcon white"></span><span class="count" id="cntW"></span>
+      <span class="stoneIcon black"></span><span id="nameB" style="font-size:16px"></span><span class="count" id="cntB"></span>
+      <span class="stoneIcon white"></span><span id="nameW" style="font-size:16px"></span><span class="count" id="cntW"></span>
     </div>
+    <div id="timerBar"></div>
   </div>
   <canvas id="board"></canvas>
   <div id="side">
     <div class="panel">
-      <h3>연습 판</h3>
+      <h3 id="panelTitle">대국</h3>
       <div class="btns">
-        <button class="btn green" id="btnReset">새로 놓기</button>
-        <button class="btn yellow" id="btnUndo">직전 샷 되돌리기</button>
+        <button class="btn" id="btnMenu">메뉴</button>
+        <button class="btn red" id="btnResign">기권</button>
       </div>
-      <div class="row" style="margin-top:12px">
-        <label class="toggle"><input type="checkbox" id="optFree">차례 무시 (아무 알이나)</label>
+      <div id="practiceCtl" style="display:none;margin-top:12px">
+        <div class="btns">
+          <button class="btn green" id="btnReset">새로 놓기</button>
+          <button class="btn yellow" id="btnUndo">되돌리기</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label class="toggle"><input type="checkbox" id="optFree">차례 무시 (아무 알이나)</label>
+        </div>
       </div>
     </div>
     <div class="panel">
@@ -98,7 +122,34 @@ input[type=range]{width:150px;accent-color:var(--navy)}
       <div id="log"></div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v3</div>
+  <div id="overlay">
+    <div class="modal" id="menuBox">
+      <h2>증강 <b>알까기</b></h2>
+      <div class="sub">판 밖으로 상대 알을 모두 떨어뜨리면 승리!</div>
+      <div class="opt"><span>상대</span><div class="seg" data-k="opp">
+        <button data-v="human">둘이서 (같은 화면)</button><button data-v="easy">AI 쉬움</button><button data-v="normal" class="on">AI 보통</button><button data-v="hard">AI 어려움</button></div></div>
+      <div class="opt"><span>내 알</span><div class="seg" data-k="color">
+        <button data-v="0" class="on">흑 (선공)</button><button data-v="1">백 (후공)</button></div></div>
+      <div class="opt"><span>알 개수</span><div class="seg" data-k="count">
+        <button data-v="5">5개</button><button data-v="8" class="on">8개</button><button data-v="10">10개</button></div></div>
+      <div class="opt"><span>떨어뜨리면 한 번 더</span><div class="seg" data-k="chain">
+        <button data-v="1" class="on">켬</button><button data-v="0">끔</button></div></div>
+      <div class="btns">
+        <button class="btn green" id="btnStart">시작!</button>
+        <button class="btn yellow" id="btnPractice">연습 판</button>
+      </div>
+    </div>
+    <div class="modal" id="resultBox" style="display:none">
+      <h2 id="resTitle">흑 승리!</h2>
+      <div class="sub" id="resSub"></div>
+      <table class="stats" id="resStats"></table>
+      <div class="btns">
+        <button class="btn green" id="btnAgain">다시 하기</button>
+        <button class="btn" id="btnToMenu">메뉴</button>
+      </div>
+    </div>
+  </div>
+  <div id="version">augment-alkkagi v4</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -327,6 +378,122 @@ var Phys = (function(){
 })();
 </script>
 
+<!-- ===================== 규칙 + AI (결정론) ===================== -->
+<script id="rules">
+var Rules = (function(){
+  'use strict';
+  var P = Phys;
+  var TURN_TIME = 20;   // 초
+
+  // o: {count, chain, seed, players:[{type:'human'|'ai', level:'easy'|'normal'|'hard'} x2]}
+  function newMatch(o){
+    var wd = P.createWorld(); P.setup1v1(wd, o.count||8);
+    return { wd:wd, count:o.count||8, chain:o.chain!==false, seed:(o.seed>>>0)||1,
+      players:o.players||[{type:'human'},{type:'ai',level:'normal'}],
+      turn:0, shots:0, over:false, winner:null, reason:'', pending:null,
+      streak:0, stats:{ shots:[0,0], knocked:[0,0], selfOut:[0,0], bestStreak:[0,0], maxPower:[0,0] } };
+  }
+  function alive(m,o){ var c=0, st=m.wd.stones; for (var i=0;i<st.length;i++) if (st[i].owner===o && !st[i].out) c++; return c; }
+  function canShoot(m,inp){
+    if (m.over) return 'over';
+    if (m.pending) return 'moving';
+    var s = inp && P.findStone(m.wd, inp.id);
+    if (!s || s.out) return 'stone';
+    if (s.owner !== m.turn) return 'notyours';
+    return P.validateShot(m.wd, inp);
+  }
+  function shoot(m,inp){
+    var err = canShoot(m,inp); if (err) return err;
+    m.pending = { before:[alive(m,0),alive(m,1)], shooter:m.turn, p:inp.p };
+    P.shoot(m.wd, inp); m.shots++; m.stats.shots[m.turn]++;
+    if (inp.p > m.stats.maxPower[m.turn]) m.stats.maxPower[m.turn] = inp.p;
+    return null;
+  }
+  // 모든 알이 멈춘 뒤 호출 → 결과 판정
+  function settle(m){
+    var p = m.pending; if (!p) return null; m.pending = null;
+    var s = p.shooter, o = 1-s, a = [alive(m,0),alive(m,1)];
+    var lostOpp = p.before[o]-a[o], lostMe = p.before[s]-a[s];
+    m.stats.knocked[s] += lostOpp; m.stats.selfOut[s] += lostMe;
+    var res = { shooter:s, lostOpp:lostOpp, lostMe:lostMe, extra:false };
+    if (a[s]===0 && a[o]===0){ m.over=true; m.winner=o; m.reason='simul'; }
+    else if (a[o]===0){ m.over=true; m.winner=s; m.reason='wipe'; }
+    else if (a[s]===0){ m.over=true; m.winner=o; m.reason='suicide'; }
+    if (lostOpp>0 && lostMe===0){ m.streak++; if (m.streak>m.stats.bestStreak[s]) m.stats.bestStreak[s]=m.streak; }
+    if (!m.over){
+      res.extra = m.chain && lostOpp>0 && lostMe===0;
+      if (!res.extra){ m.turn = o; m.streak = 0; }
+    }
+    res.over = m.over;
+    return res;
+  }
+  function shotRng(m,salt){ return P.rng((m.seed ^ Math.imul(m.shots+1+(salt||0), 2654435761))>>>0); }
+  // 제한 시간 초과: 약한 랜덤 튕김 (시드 기반 → 멀티에서도 같음)
+  function timeoutInput(m){
+    var r = shotRng(m,7777), own = m.wd.stones.filter(function(s){ return s.owner===m.turn && !s.out; });
+    var s = own[Math.floor(r()*own.length)];
+    var dx = Math.round((r()*2-1)*10000), dy = Math.round((r()*2-1)*10000); if (!dx && !dy) dx = 1;
+    return { id:s.id, dx:dx, dy:dy, p:150+Math.floor(r()*151) };
+  }
+  // 테스트·AI용: 한 샷을 끝까지 동기 실행
+  function runShot(m,inp,maxT){
+    var err = shoot(m,inp); if (err) return {err:err};
+    var lim = Math.round((maxT||20)/P.CFG.dt), i = 0;
+    for (; i<lim && !P.isSettled(m.wd); i++) P.step(m.wd);
+    m.wd.events = [];
+    if (!P.isSettled(m.wd)) return {err:'nostop'};
+    return settle(m);
+  }
+
+  // ===================== AI =====================
+  var LEVELS = {
+    easy:   { cand:24,  angNoise:0.075, powNoise:0.15, offsets:[0],                 think:0.9 },
+    normal: { cand:70,  angNoise:0.028, powNoise:0.06, offsets:[0,-0.03,0.03],     think:0.8 },
+    hard:   { cand:160, angNoise:0.009, powNoise:0.02, offsets:[0,-0.02,0.02,-0.05,0.05,-0.09,0.09], think:0.7 }
+  };
+  var POWERS = [0.4,0.55,0.7,0.85,1.0];
+  function edgeDist(s){ return Math.min(s.x, P.BOARD_W-s.x, s.y, P.BOARD_H-s.y); }
+  function evaluate(wd, me, before){
+    var a=[0,0], pen=0;
+    for (var i=0;i<wd.stones.length;i++){ var s=wd.stones[i]; if (s.out) continue; a[s.owner]++;
+      var d=edgeDist(s); if (d<45){ if (s.owner===me) pen+=(45-d)*1.6; else pen-=(45-d)*0.8; } }
+    var o=1-me, lostOpp=before[o]-a[o], lostMe=before[me]-a[me];
+    var sc = lostOpp*100 - lostMe*130 - pen;
+    if (a[me]===0) sc -= 100000;            // 자살·동시 낙하는 패배
+    else if (a[o]===0) sc += 100000;
+    if (lostOpp>0 && lostMe===0) sc += 25;  // 한 번 더
+    return sc;
+  }
+  function gauss(r){ var u=Math.max(1e-9,r()), v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  // 반환: {inp, ang, pull, score}
+  function aiChoose(m, level){
+    var L = LEVELS[level]||LEVELS.normal, r = shotRng(m,4242), me = m.turn, wd = m.wd;
+    var own = wd.stones.filter(function(s){ return s.owner===me && !s.out; });
+    var opp = wd.stones.filter(function(s){ return s.owner!==me && !s.out; });
+    var before = [0,0]; wd.stones.forEach(function(s){ if (!s.out) before[s.owner]++; });
+    var best = null;
+    for (var c=0; c<L.cand; c++){
+      var s = own[Math.floor(r()*own.length)], t = opp[Math.floor(r()*opp.length)];
+      var ang = Math.atan2(t.y-s.y, t.x-s.x) + L.offsets[Math.floor(r()*L.offsets.length)];
+      var pull = POWERS[Math.floor(r()*POWERS.length)];
+      var inp = { id:s.id, dx:Math.round(Math.cos(ang)*10000), dy:Math.round(Math.sin(ang)*10000), p:Math.round(pull*1000) };
+      var sim = P.cloneWorld(wd); P.shoot(sim, inp);
+      for (var k=0; k<240*12 && !P.isSettled(sim); k++) P.step(sim);
+      var sc = evaluate(sim, me, before) + r()*0.5;
+      if (!best || sc>best.score) best = { inp:inp, ang:ang, pull:pull, score:sc };
+    }
+    // 사람 같은 오차
+    var ang2 = best.ang + gauss(r)*L.angNoise;
+    var pull2 = Math.max(0.15, Math.min(1, best.pull*(1+gauss(r)*L.powNoise)));
+    return { inp:{ id:best.inp.id, dx:Math.round(Math.cos(ang2)*10000), dy:Math.round(Math.sin(ang2)*10000), p:Math.max(1,Math.round(pull2*1000)) },
+             ang:ang2, pull:pull2, score:best.score, think:L.think };
+  }
+
+  return { TURN_TIME:TURN_TIME, LEVELS:LEVELS, newMatch:newMatch, alive:alive, canShoot:canShoot, shoot:shoot, settle:settle,
+           timeoutInput:timeoutInput, runShot:runShot, aiChoose:aiChoose, evaluate:evaluate };
+})();
+</script>
+
 <!-- ===================== 소리 (Web Audio 합성) ===================== -->
 <script>
 var Sfx=(function(){
@@ -386,6 +553,7 @@ var THICK=46;                   // 판 앞면 두께 (px)
 var BX=CW/2, BY=24+H*S*TILT/2;  // 판 중심 화면 좌표
 var stageScale=1, dpr=1, woodCanvas=null, sprites={};
 var world=P.createWorld(), history=[], turn=0, rand=P.rng(12345);
+var mode='menu', m=null, lastOpts=null, turnTime=0, ai=null, toast=null, resultShown=false, overT=0;
 var aim=null, hover=null, particles=[], falling=[], shake=0, cine=null, simAcc=0, lastT=0, wasMoving=false, shotCount=0;
 var turnNames=['흑','백'];
 
@@ -474,11 +642,35 @@ function makeSprite(kind){
 }
 
 // ---------- 게임(연습판) 상태 ----------
-function reset(){
-  world=P.createWorld(); P.setup1v1(world,8); history=[]; turn=0; aim=null; falling=[]; particles=[]; cine=null;
-  wasMoving=false; shotCount=0; updateHud(); log('새 판을 놓았습니다.');
+function clearFx(){ aim=null; falling=[]; particles=[]; cine=null; ai=null; toast=null; wasMoving=false; shotCount=0; simAcc=0; }
+function reset(){ // 연습 판
+  mode='practice'; m=null; world=P.createWorld(); P.setup1v1(world,8); history=[]; turn=0; clearFx();
+  document.getElementById('practiceCtl').style.display=''; document.getElementById('btnResign').style.display='none';
+  document.getElementById('panelTitle').textContent='연습 판';
+  updateHud(); log('연습 판을 놓았습니다.');
 }
-function canControl(s){ return s && !s.out && (document.getElementById('optFree').checked || s.owner===turn); }
+function playerLabel(o){ if (!m) return ''; var p=m.players[o]; return p.type==='ai'?'AI '+({easy:'쉬움',normal:'보통',hard:'어려움'})[p.level]:(m.players[1-o].type==='ai'?'나':(o===0?'P1':'P2')); }
+function startMatch(o){
+  lastOpts=o; var players=[{type:'human'},{type:'human'}];
+  if (o.opp!=='human') players[1-o.color]={type:'ai',level:o.opp};
+  m=Rules.newMatch({count:o.count, chain:o.chain, seed:(Date.now()^Math.floor(Math.random()*1e9))>>>0, players:players});
+  mode='match'; world=m.wd; history=[]; clearFx(); resultShown=false; overT=0;
+  document.getElementById('practiceCtl').style.display='none'; document.getElementById('btnResign').style.display='';
+  document.getElementById('panelTitle').textContent='대국';
+  document.getElementById('log').innerHTML='';
+  log('대국 시작 — 흑 '+playerLabel(0)+' vs 백 '+playerLabel(1)+' · 알 '+o.count+'개');
+  hideOverlay(); beginTurn();
+}
+function isHumanTurn(){ return mode==='match' && m && !m.over && m.players[m.turn].type==='human'; }
+function beginTurn(){
+  turnTime=Rules.TURN_TIME; updateHud();
+  if (m.players[m.turn].type==='ai') ai={t:0, phase:'think', choice:null};
+}
+function canControl(s){
+  if (!s || s.out) return false;
+  if (mode==='practice') return document.getElementById('optFree').checked || s.owner===turn;
+  return isHumanTurn() && !m.pending && !ai && s.owner===m.turn;
+}
 function moving(){ return !P.isSettled(world); }
 
 function stoneAt(px,py){
@@ -494,7 +686,7 @@ function evPos(e){ var r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left
 cv.addEventListener('mousedown',function(e){
   Sfx.init();
   if (e.button===2){ cancelAim(); return; }
-  if (e.button!==0 || moving() || cine) return;
+  if (e.button!==0 || moving() || cine || overlayOpen()) return;
   var p=evPos(e), s=stoneAt(p.x,p.y);
   if (!canControl(s)) return;
   var sp=w2s(s.x,s.y);
@@ -524,13 +716,17 @@ function cancelAim(){ if (aim){ aim=null; } }
 function fire(){
   var a=aim; aim=null;
   if (!a || a.ang===null || a.pull<0.04) return;
-  var inp={id:a.id, dx:Math.round(Math.cos(a.ang)*10000), dy:Math.round(Math.sin(a.ang)*10000), p:Math.max(1,Math.round(a.pull*1000))};
-  history.push(P.cloneWorld(world)); if (history.length>20) history.shift();
-  var err=P.shoot(world,inp);
-  if (err){ log('발사 거부: '+err); history.pop(); return; }
-  shotCount++; wasMoving=true; Sfx.flick(a.pull);
+  fireInput({id:a.id, dx:Math.round(Math.cos(a.ang)*10000), dy:Math.round(Math.sin(a.ang)*10000), p:Math.max(1,Math.round(a.pull*1000))});
+}
+function fireInput(inp){
+  var err;
+  if (mode==='match'){ err=Rules.shoot(m,inp); }
+  else { history.push(P.cloneWorld(world)); if (history.length>20) history.shift(); err=P.shoot(world,inp); if (err) history.pop(); }
+  if (err){ log('발사 거부: '+err); return; }
+  shotCount++; wasMoving=true; Sfx.flick(inp.p/1000);
   cine=planFinale(world);
-  log(turnNames[P.findStone(world,a.id).owner]+' 발사 · 힘 '+Math.round(a.pull*100)+'%');
+  var o=P.findStone(world,inp.id).owner;
+  log(turnNames[o]+(mode==='match'?' '+playerLabel(o):'')+' 발사 · 힘 '+Math.round(inp.p/10)+'%');
 }
 
 // ---------- 시뮬레이션 루프 ----------
@@ -545,12 +741,23 @@ function tick(now){
   if (steps>=40) simAcc=0;
   drainEvents();
   if (wasMoving && P.isSettled(world)){ wasMoving=false; endShot(); }
+  updateTurn(dtReal);
   updateCine(dtReal);
   updateFx(dtReal*tsc);
   draw();
   requestAnimationFrame(tick);
 }
 function endShot(){
+  if (mode==='match'){
+    var r=Rules.settle(m); if (!r) return;
+    if (r.lostOpp||r.lostMe) log(turnNames[r.shooter]+': 상대 '+r.lostOpp+'개 · 내 알 '+r.lostMe+'개 떨어짐');
+    if (m.over){
+      log(m.reason==='simul'?'동시 낙하 — 마지막에 튕긴 '+turnNames[1-m.winner]+' 패배':turnNames[m.winner]+' 승리!');
+      updateHud(); return;
+    }
+    if (r.extra){ toast={text:'한 번 더!', t:0}; log(turnNames[m.turn]+' 한 번 더!'); }
+    beginTurn(); return;
+  }
   if (!document.getElementById('optFree').checked) turn=1-turn;
   updateHud();
   var b=alive(0), w=alive(1);
@@ -583,6 +790,45 @@ function updateFx(dt){
   shake*=Math.pow(0.0005,dt); if (shake<0.2) shake=0;
 }
 
+
+// ---------- 턴 진행: 제한 시간, AI ----------
+function updateTurn(dt){
+  if (toast){ toast.t+=dt; if (toast.t>1.1) toast=null; }
+  if (mode!=='match' || !m) return;
+  if (m.over){ if (!cine && !resultShown){ overT+=dt; if (overT>0.4) showResult(); } return; }
+  if (m.pending || cine) return;
+  if (ai){
+    ai.t+=dt;
+    if (ai.phase==='think' && ai.t>=Rules.LEVELS[m.players[m.turn].level].think){
+      ai.choice=Rules.aiChoose(m,m.players[m.turn].level); ai.phase='pull'; ai.t=0;
+      var s=P.findStone(world,ai.choice.inp.id), sp=w2s(s.x,s.y);
+      aim={id:s.id, ang:ai.choice.ang, pull:0, sx:sp.x, sy:sp.y, rawPrev:null, ai:true};
+    } else if (ai.phase==='pull'){
+      var k=Math.min(1,ai.t/0.55); if (aim) aim.pull=ai.choice.pull*smooth(k);
+      if (ai.t>=0.75){ var inp=ai.choice.inp; aim=null; ai=null; fireInput(inp); }
+    }
+    return;
+  }
+  if (overlayOpen()) return;
+  var before=Math.ceil(turnTime); turnTime-=dt; var after=Math.ceil(turnTime);
+  if (after!==before) updateHud();
+  if (turnTime<=0){ aim=null; log(turnNames[m.turn]+' 시간 초과 — 약하게 랜덤 튕김'); fireInput(Rules.timeoutInput(m)); }
+}
+function overlayOpen(){ return !document.getElementById('overlay').classList.contains('hide'); }
+function hideOverlay(){ document.getElementById('overlay').classList.add('hide'); }
+function showMenu(){ mode='menu'; ai=null; aim=null; document.getElementById('menuBox').style.display=''; document.getElementById('resultBox').style.display='none'; document.getElementById('overlay').classList.remove('hide'); }
+function showResult(){
+  resultShown=true; var w=m.winner, st=m.stats;
+  var reasons={wipe:turnNames[1-w]+' 알 전멸', suicide:turnNames[1-w]+'이(가) 마지막 알을 스스로 떨어뜨림', simul:'동시 낙하 — 마지막에 튕긴 '+turnNames[1-w]+' 패배', resign:turnNames[1-w]+' 기권'};
+  document.getElementById('resTitle').innerHTML=turnNames[w]+' <b>승리!</b>';
+  document.getElementById('resSub').textContent=reasons[m.reason]+' · 흑 '+playerLabel(0)+' vs 백 '+playerLabel(1);
+  function row(n,a,b){ return '<tr><td>'+n+'</td><td>'+a+'</td><td>'+b+'</td></tr>'; }
+  document.getElementById('resStats').innerHTML='<tr><th></th><th>흑 '+playerLabel(0)+'</th><th>백 '+playerLabel(1)+'</th></tr>'+
+    row('남은 알',Rules.alive(m,0),Rules.alive(m,1))+row('떨어뜨린 상대 알',st.knocked[0],st.knocked[1])+row('스스로 떨어뜨림',st.selfOut[0],st.selfOut[1])+
+    row('최다 연속 성공',st.bestStreak[0],st.bestStreak[1])+row('가장 강한 샷',Math.round(st.maxPower[0]/10)+'%',Math.round(st.maxPower[1]/10)+'%')+row('샷 수',st.shots[0],st.shots[1]);
+  document.getElementById('menuBox').style.display='none'; document.getElementById('resultBox').style.display='';
+  document.getElementById('overlay').classList.remove('hide');
+}
 
 // ---------- 마지막 알 연출 (슬로 모션 + 확대) ----------
 var FIN={ slow:0.4, lead:72, zoom:1.75, zoomDouble:1.3, hold:1.0, banner:2.4, out:0.7 };
@@ -681,6 +927,10 @@ function draw(){
     g.fillStyle='rgba(255,'+(200+55*al|0)+',120,'+al+')'; g.beginPath(); g.arc(sp.x,sp.y,1.5+2*al,0,Math.PI*2); g.fill(); }
   drawAim();
   drawCineOverlay(cam);
+  if (toast){ var tt=toast.t, al=tt<0.8?1:Math.max(0,1-(tt-0.8)/0.3), sc=tt<0.15?0.6+2.7*tt:1;
+    g.setTransform(dpr,0,0,dpr,0,0); g.save(); g.globalAlpha=al; g.translate(CW/2,CH*0.45-tt*30); g.scale(sc,sc);
+    g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round'; g.font='64px Jua, sans-serif';
+    g.lineWidth=12; g.strokeStyle='#1d2a4d'; g.strokeText(toast.text,0,0); g.fillStyle='#ffd34d'; g.fillText(toast.text,0,0); g.restore(); }
 }
 function roundRectPath(x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
 function drawStone(s){
@@ -735,25 +985,49 @@ function drawAim(){
 // ---------- HUD ----------
 function dots(n,total,c){ var s=''; for (var i=0;i<total;i++) s+='<span class="pip '+c+(i<n?'':' lost')+'"></span>'; return s; }
 function updateHud(){
-  document.getElementById('cntB').innerHTML=dots(alive(0),8,'b');
-  document.getElementById('cntW').innerHTML=dots(alive(1),8,'w');
-  var free=document.getElementById('optFree').checked;
-  document.getElementById('turnText').textContent=free?'자유 연습':turnNames[turn]+' 차례';
-  document.getElementById('turnIcon').className='stoneIcon '+(turn===0?'black':'white');
+  var total=m?m.count:8;
+  document.getElementById('cntB').innerHTML=dots(alive(0),total,'b');
+  document.getElementById('cntW').innerHTML=dots(alive(1),total,'w');
+  var tm=document.getElementById('timer'), bar=document.getElementById('timerBar');
+  if (mode==='match' && m){
+    document.getElementById('nameB').textContent=playerLabel(0); document.getElementById('nameW').textContent=playerLabel(1);
+    document.getElementById('turnText').textContent=m.over?turnNames[m.winner]+' 승리!':turnNames[m.turn]+' 차례 · '+playerLabel(m.turn);
+    document.getElementById('turnIcon').className='stoneIcon '+((m.over?m.winner:m.turn)===0?'black':'white');
+    var human=!m.over && m.players[m.turn].type==='human', sec=Math.max(0,Math.ceil(turnTime));
+    tm.textContent=human?sec+'초':''; tm.style.color=sec<=5?'#d8463b':'';
+    bar.style.display=human?'block':'none'; bar.style.transform='scaleX('+Math.max(0,turnTime/Rules.TURN_TIME)+')';
+    bar.style.background=sec<=5?'#d8463b':'#2f9e5b';
+  } else {
+    document.getElementById('nameB').textContent=''; document.getElementById('nameW').textContent=''; tm.textContent=''; bar.style.display='none';
+    var free=document.getElementById('optFree').checked;
+    document.getElementById('turnText').textContent=free?'자유 연습':turnNames[turn]+' 차례';
+    document.getElementById('turnIcon').className='stoneIcon '+(turn===0?'black':'white');
+  }
 }
 function log(t){ var d=document.createElement('div'); d.textContent=t; var L=document.getElementById('log'); L.prepend(d); while (L.children.length>60) L.lastChild.remove(); }
 
 document.getElementById('btnReset').onclick=function(){ Sfx.init(); reset(); };
-document.getElementById('btnUndo').onclick=function(){ if (!history.length){ log('되돌릴 샷이 없습니다.'); return; }
+document.getElementById('btnUndo').onclick=function(){ if (mode!=='practice') return; if (!history.length){ log('되돌릴 샷이 없습니다.'); return; }
   world=history.pop(); falling=[]; aim=null; cine=null; wasMoving=false; if (!document.getElementById('optFree').checked) turn=world.lastShooter!==null?world.lastShooter:turn; updateHud(); log('직전 샷을 되돌렸습니다.'); };
 document.getElementById('optFree').onchange=updateHud;
 document.getElementById('vol').oninput=function(e){ Sfx.setVol(e.target.value/100); };
 document.getElementById('mute').onchange=function(e){ Sfx.setMute(e.target.checked); };
 
+document.querySelectorAll('.seg').forEach(function(seg){ seg.addEventListener('click',function(e){ var b=e.target.closest('button'); if (!b) return;
+  seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on',x===b); }); }); });
+function segVal(k){ return document.querySelector('.seg[data-k="'+k+'"] button.on').dataset.v; }
+document.getElementById('btnStart').onclick=function(){ Sfx.init(); startMatch({opp:segVal('opp'), color:+segVal('color'), count:+segVal('count'), chain:segVal('chain')==='1'}); };
+document.getElementById('btnPractice').onclick=function(){ Sfx.init(); hideOverlay(); document.getElementById('log').innerHTML=''; reset(); };
+document.getElementById('btnAgain').onclick=function(){ Sfx.init(); startMatch(lastOpts); };
+document.getElementById('btnToMenu').onclick=showMenu;
+document.getElementById('btnMenu').onclick=showMenu;
+document.getElementById('btnResign').onclick=function(){ if (mode!=='match'||!m||m.over||m.pending) return;
+  var me=isHumanTurn()?m.turn:(m.players[0].type==='human'?0:1); m.over=true; m.winner=1-me; m.reason='resign'; ai=null; aim=null;
+  log(turnNames[me]+' 기권'); updateHud(); showResult(); };
 window.addEventListener('resize',resize);
-resize(); reset();
+resize(); reset(); document.getElementById('log').innerHTML=''; showMenu();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){});
-window.__game={get world(){return world;}, get cine(){return cine;}, camera:function(){return camera();}, P:P, fireTest:function(id,ang,pull){ var s=P.findStone(world,id); var sp=w2s(s.x,s.y); aim={id:id,ang:ang,pull:pull,sx:sp.x,sy:sp.y,rawPrev:null}; fire(); }, w2s:w2s};
+window.__game={setTurnTime:function(t){turnTime=t;}, kick:function(){ beginTurn(); }, get m(){return m;}, get mode(){return mode;}, startMatch:startMatch, get world(){return world;}, get cine(){return cine;}, camera:function(){return camera();}, P:P, fireTest:function(id,ang,pull){ var s=P.findStone(world,id); var sp=w2s(s.x,s.y); aim={id:id,ang:ang,pull:pull,sx:sp.x,sy:sp.y,rawPrev:null}; fire(); }, w2s:w2s};
 requestAnimationFrame(function(t){ lastT=t; tick(t); });
 })();
 </script>
