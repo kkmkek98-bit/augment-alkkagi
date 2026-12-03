@@ -69,7 +69,7 @@ console.log('[2-c] 가장자리 판정 (중심 기준)');
   const a = P.makeStone(1, 0, 2, 200); wd.stones.push(a);  // 반 이상 걸쳐 있지만 중심은 판 안
   P.step(wd); ok(!a.out, '반쯤 걸린 알은 버팀');
   const b = P.makeStone(2, 0, 30, 320); wd.stones.push(b);
-  P.shoot(wd, { id: 2, dx: -10000, dy: 0, p: 300 });
+  P.shoot(wd, { id: 2, dx: -10000, dy: 0, p: 700 });
   runUntilSettled(wd, 10); ok(b.out, '판 밖으로 나간 알은 낙하 처리');
 }
 

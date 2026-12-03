@@ -235,7 +235,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
       </div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v8</div>
+  <div id="version">augment-alkkagi v9</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -252,10 +252,10 @@ var Phys = (function(){
     eWall: 0.6,         // 벽 반발
     mu: 0.25,           // 판 미끄럼 마찰계수 → 감속 ≈ 2.45 m/s^2
     linDrag: 0.12,      // 속도 비례 감쇠 (1/s) — 나무결 저항
-    contactMu: 0.10,    // 충돌 접선 마찰 (스핀 생성)
+    contactMu: 0.085,   // 충돌 접선 마찰 (스핀 생성) — v9: 15% 더 미끄럽게 (0.10 → 0.085)
     spinDecel: 40,      // 회전 감속 (rad/s^2)
     curlK: 0.0012,      // 스핀 → 진행 방향 휘는 정도 (작게)
-    maxV: 1440,         // 최대 발사 속도 (mm/s) — v2: v1의 60%
+    maxV: 1000,         // 최대 발사 속도 (mm/s) — v9: 사용자 확정 (v2 1440 → 1000)
     snapV: 5,           // 이 속도 미만이면 0으로 스냅 (mm/s)
     snapW: 0.5,         // 회전 스냅 (rad/s)
     stillHold: 0.3,     // 이 시간 동안 멈춰 있으면 턴 종료 (s)

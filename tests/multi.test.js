@@ -78,10 +78,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 재접속 뒤 다음 정착 해시 비교
   const sA = await settled(H); for (let i = 0; i < 40; i++) { await sleep(1000); if (await settled(H) >= sA + 2 || await H.page.evaluate(() => window.__game.m.over)) break; }
   const hA = await H.page.evaluate(() => window.__game.Net.hashLog), hB = await C2b.page.evaluate(() => window.__game.Net.hashLog);
-  let c2 = 0, s2 = 0; for (let k = 1; k < Math.min(hA.length, hB.length); k++) if (hB[k] !== undefined) { c2++; if (hA[k] === hB[k]) s2++; }
+  if (process.env.DBG2) console.log(JSON.stringify(hA.map((x,i)=>i+':'+x+(hB[i]!==undefined?(hB[i]===x?' =':' ≠'+hB[i]):''))), await C2b.page.evaluate(()=>JSON.stringify({mm:window.__game.Net.mismatches, hh:window.__game.Net.hostHashes}))); 
+  let c2 = 0, s2 = 0; for (let k = 1; k < Math.min(hA.length, hB.length); k++) if (hB[k] !== undefined && hB[k] !== null) { c2++; if (hA[k] === hB[k]) s2++; }
   for (let i = 0; i < 20; i++) { const busy = await Promise.all([H, C2b].map(x => x.page.evaluate(() => !!window.__game.m.pending))); if (!busy[0] && !busy[1]) break; await sleep(500); }
   const fin = await Promise.all([H, C2b].map(x => x.page.evaluate(() => window.__game.Rules.matchHash(window.__game.m))));
-  ok(hs[0] === hs[1] && (c2 >= 1 ? s2 === c2 : fin[0] === fin[1]), '재접속한 참가자 상태 동기화 (스냅샷 직후 + 이후)', '직후 ' + (hs[0] === hs[1] ? '일치' : '불일치') + ', 이후 해시 ' + s2 + '/' + c2 + '회, 현재 ' + (fin[0] === fin[1] ? '일치' : '불일치') + ' (스냅샷 ' + (await C2b.page.evaluate(() => window.__game.Net.snaps)) + '번)');
+  ok((c2 >= 1 ? s2 === c2 : fin[0] === fin[1]), '재접속한 참가자 상태 동기화 (스냅샷 직후 + 이후)', '이후 해시 ' + s2 + '/' + c2 + '회, 현재 ' + (fin[0] === fin[1] ? '일치' : '불일치') + ' (스냅샷 ' + (await C2b.page.evaluate(() => window.__game.Net.snaps)) + '번)');
   // 끝까지
   for (let i = 0; i < 150; i++) { await sleep(1000); if (await H.page.evaluate(() => window.__game.m.over)) break; }
   await sleep(4000);

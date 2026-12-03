@@ -119,8 +119,8 @@ function overlapAny(m) { const a = m.wd.stones.filter(s => !s.out); for (let i =
   R.shoot(m, { id: 104, dx: 5000, dy: 0, p: 300 }); ok(st(m, 104).vx < 0, '거울: 상대 다음 튕김 좌우 반전'); shots++;
 }
 { // 커브·자석: 경로가 휨
-  function endX(k) { const m = M(); clear(m, [0, 100]); put(m, 0, 210, 420); put(m, 100, 300, 120);
-    if (k) { give(m, 0, k); R.useAug(m, 0, k, { dir: 1 }); } R.runShot(m, { id: 0, ...UP, p: 700 }); shots++; return st(m, 0).x; }
+  function endX(k) { const m = M(); clear(m, [0, 100]); put(m, 0, 210, 380); put(m, 100, 280, 230);
+    if (k) { give(m, 0, k); R.useAug(m, 0, k, { dir: 1 }); } R.runShot(m, { id: 0, ...UP, p: 1000 }); shots++; return st(m, 0).x; }
   const x0 = endX(null), xc = endX('curve'), xm = endX('magnet');
   ok(Math.abs(xc - x0) > 20, '커브샷: 크게 휨', (xc - x0).toFixed(0) + 'mm');
   ok(xm - x0 > 5, '자석: 상대 알 쪽으로 끌림', (xm - x0).toFixed(0) + 'mm');
@@ -128,7 +128,7 @@ function overlapAny(m) { const a = m.wd.stones.filter(s => !s.out); for (let i =
 
 console.log('[5-d] 프리즘');
 { // 폭탄
-  const m = M(); give(m, 0, 'bomb'); R.useAug(m, 0, 'bomb'); const evs = [];
+  const m = M(); give(m, 0, 'bomb'); R.useAug(m, 0, 'bomb'); const evs = []; put(m, 3, P.findStone(m.wd, 103).x, 200);
   R.shoot(m, { id: 3, ...UP, p: 1000 }); for (let i = 0; i < 4000 && !P.isSettled(m.wd); i++) { P.step(m.wd); evs.push(...m.wd.events); m.wd.events = []; } R.settle(m); shots++;
   ok(evs.some(e => e.type === 'boom'), '폭탄: 첫 충돌에서 폭발', R.alive(m, 1) + '개 남음');
 }

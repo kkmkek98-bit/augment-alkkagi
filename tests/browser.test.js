@@ -60,7 +60,7 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
   await new Promise(r => setTimeout(r, 300));
   await page.evaluate(() => { const g = window.__game, w = g.world, b = g.P.findStone(w, 3);
     w.stones.forEach(s => { if (s.owner === 1 && s.id !== 103) s.out = true; });
-    const t = g.P.findStone(w, 103); t.x = b.x; t.y = b.y - 70; g.fireTest(3, -Math.PI / 2, 1); });
+    const t = g.P.findStone(w, 103); t.x = b.x; t.y = 70; b.y = 140; g.fireTest(3, -Math.PI / 2, 1); });
   const samples = [];
   for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 100));
     samples.push(await page.evaluate(() => { const c = window.__game.camera(); return { z: c.z, after: window.__game.cine ? window.__game.cine.after : null }; }));
