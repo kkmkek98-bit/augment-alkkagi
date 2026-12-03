@@ -58,7 +58,7 @@ input[type=range]{width:150px;accent-color:var(--navy)}
   <div id="topbar">
     <div class="title">증강 <b>알까기</b></div>
     <div class="dancheong"></div>
-    <div style="font-size:16px;color:#6a5a3c">1단계 · 손맛 확인용</div>
+    <div style="font-size:16px;color:#6a5a3c">1단계 · 손맛 확인용 v2</div>
     <div id="turnBox">
       <span id="turnText">흑 차례</span><span id="turnIcon" class="stoneIcon black"></span>
       <span style="width:14px"></span>
@@ -76,9 +76,6 @@ input[type=range]{width:150px;accent-color:var(--navy)}
       </div>
       <div class="row" style="margin-top:12px">
         <label class="toggle"><input type="checkbox" id="optFree">차례 무시 (아무 알이나)</label>
-      </div>
-      <div class="row">
-        <label class="toggle"><input type="checkbox" id="optSlow">슬로 모션 (×0.25)</label>
       </div>
     </div>
     <div class="panel">
@@ -101,7 +98,7 @@ input[type=range]{width:150px;accent-color:var(--navy)}
       <div id="log"></div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v1</div>
+  <div id="version">augment-alkkagi v2</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -120,7 +117,7 @@ var Phys = (function(){
     contactMu: 0.10,    // 충돌 접선 마찰 (스핀 생성)
     spinDecel: 40,      // 회전 감속 (rad/s^2)
     curlK: 0.0012,      // 스핀 → 진행 방향 휘는 정도 (작게)
-    maxV: 2400,         // 최대 발사 속도 (mm/s)
+    maxV: 1440,         // 최대 발사 속도 (mm/s) — v2: v1의 60%
     snapV: 5,           // 이 속도 미만이면 0으로 스냅 (mm/s)
     snapW: 0.5,         // 회전 스냅 (rad/s)
     stillHold: 0.3,     // 이 시간 동안 멈춰 있으면 턴 종료 (s)
@@ -368,7 +365,11 @@ var Sfx=(function(){
     var n=ctx.createBufferSource(); n.buffer=noiseBuf; var hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=3000;
     var g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.25+0.35*p,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+0.04);
     n.connect(hp); hp.connect(g); g.connect(master); n.start(t); n.stop(t+0.06); }
-  return {init:init,setVol:setVol,setMute:setMute,click:click,fall:fall,flick:flick};
+  function win(){ if (!ctx||muted) return; var t=ctx.currentTime;
+    [523.25,659.25,783.99,1046.5].forEach(function(f,i){ var o=ctx.createOscillator(); o.type='triangle'; o.frequency.value=f;
+      var g=ctx.createGain(), s=t+i*0.09; g.gain.setValueAtTime(0.0001,s); g.gain.exponentialRampToValueAtTime(0.3,s+0.015); g.gain.exponentialRampToValueAtTime(0.0001,s+0.5);
+      o.connect(g); g.connect(master); o.start(s); o.stop(s+0.55); }); }
+  return {init:init,setVol:setVol,setMute:setMute,click:click,fall:fall,flick:flick,win:win};
 })();
 </script>
 
@@ -385,7 +386,7 @@ var THICK=46;                   // 판 앞면 두께 (px)
 var BX=CW/2, BY=24+H*S*TILT/2;  // 판 중심 화면 좌표
 var stageScale=1, dpr=1, woodCanvas=null, sprites={};
 var world=P.createWorld(), history=[], turn=0, rand=P.rng(12345);
-var aim=null, hover=null, particles=[], falling=[], shake=0, slow=false, simAcc=0, lastT=0, wasMoving=false, shotCount=0;
+var aim=null, hover=null, particles=[], falling=[], shake=0, cine=null, simAcc=0, lastT=0, wasMoving=false, shotCount=0;
 var turnNames=['흑','백'];
 
 function w2s(x,y){ return {x:BX+(x-W/2)*S, y:BY+(y-H/2)*S*TILT}; }
@@ -474,7 +475,7 @@ function makeSprite(kind){
 
 // ---------- 게임(연습판) 상태 ----------
 function reset(){
-  world=P.createWorld(); P.setup1v1(world,8); history=[]; turn=0; aim=null; falling=[]; particles=[];
+  world=P.createWorld(); P.setup1v1(world,8); history=[]; turn=0; aim=null; falling=[]; particles=[]; cine=null;
   wasMoving=false; shotCount=0; updateHud(); log('새 판을 놓았습니다.');
 }
 function canControl(s){ return s && !s.out && (document.getElementById('optFree').checked || s.owner===turn); }
@@ -493,7 +494,7 @@ function evPos(e){ var r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left
 cv.addEventListener('mousedown',function(e){
   Sfx.init();
   if (e.button===2){ cancelAim(); return; }
-  if (e.button!==0 || moving()) return;
+  if (e.button!==0 || moving() || cine) return;
   var p=evPos(e), s=stoneAt(p.x,p.y);
   if (!canControl(s)) return;
   var sp=w2s(s.x,s.y);
@@ -528,13 +529,14 @@ function fire(){
   var err=P.shoot(world,inp);
   if (err){ log('발사 거부: '+err); history.pop(); return; }
   shotCount++; wasMoving=true; Sfx.flick(a.pull);
+  cine=planFinale(world);
   log(turnNames[P.findStone(world,a.id).owner]+' 발사 · 힘 '+Math.round(a.pull*100)+'%');
 }
 
 // ---------- 시뮬레이션 루프 ----------
 function tick(now){
   var dtReal=Math.min(0.05,(now-lastT)/1000||0); lastT=now;
-  simAcc+=dtReal*(slow?0.25:1);
+  var tsc=timeScale(); simAcc+=dtReal*tsc;
   var steps=0;
   while (simAcc>=P.CFG.dt && steps<40){
     if (!P.isSettled(world)) P.step(world); // 멈추면 대기
@@ -543,7 +545,8 @@ function tick(now){
   if (steps>=40) simAcc=0;
   drainEvents();
   if (wasMoving && P.isSettled(world)){ wasMoving=false; endShot(); }
-  updateFx(dtReal);
+  updateCine(dtReal);
+  updateFx(dtReal*tsc);
   draw();
   requestAnimationFrame(tick);
 }
@@ -551,7 +554,7 @@ function endShot(){
   if (!document.getElementById('optFree').checked) turn=1-turn;
   updateHud();
   var b=alive(0), w=alive(1);
-  if (b===0||w===0) log((b===0&&w===0)?'둘 다 알이 없습니다.':(b===0?'백':'흑')+'이 모든 알을 지켰습니다! (연습판 — 새로 놓기로 다시)');
+  if (b===0||w===0) log((b===0&&w===0)?'동시 낙하! 마지막에 튕긴 '+turnNames[world.lastShooter]+' 패배 (연습판 — 새로 놓기로 다시)':(b===0?'백':'흑')+' 승리! '+(b===0?'흑':'백')+' 알 전멸 (연습판 — 새로 놓기로 다시)');
 }
 function alive(o){ var c=0; world.stones.forEach(function(s){ if (s.owner===o&&!s.out) c++; }); return c; }
 function drainEvents(){
@@ -580,12 +583,79 @@ function updateFx(dt){
   shake*=Math.pow(0.0005,dt); if (shake<0.2) shake=0;
 }
 
+
+// ---------- 마지막 알 연출 (슬로 모션 + 확대) ----------
+var FIN={ slow:0.4, lead:72, zoom:1.75, zoomDouble:1.3, hold:1.0, banner:2.4, out:0.7 };
+function smooth(t){ t=t<0?0:t>1?1:t; return t*t*(3-2*t); }
+// 샷 직후 결과를 미리 계산 — 결정론이라 실제 재생과 똑같음
+function planFinale(wd){
+  var before=[alive(0),alive(1)], sim=P.cloneWorld(wd), cnt=[before[0],before[1]], hits=[];
+  for (var i=0;i<240*20 && !P.isSettled(sim);i++){
+    P.step(sim);
+    for (var k=0;k<sim.events.length;k++){ var e=sim.events[k]; if (e.type!=='out') continue;
+      var s=P.findStone(sim,e.id); cnt[s.owner]--;
+      if (cnt[s.owner]===0 && before[s.owner]>0) hits.push({owner:s.owner, step:sim.steps-1, x:s.x, y:s.y}); }
+    sim.events=[];
+  }
+  if (!hits.length) return null;
+  var both=(cnt[0]===0&&cnt[1]===0), fx=0, fy=0;
+  hits.forEach(function(h){ fx+=h.x; fy+=h.y; }); fx/=hits.length; fy/=hits.length;
+  return { step:hits[hits.length-1].step, firstStep:hits[0].step, x:fx, y:fy, both:both,
+           loser:hits[hits.length-1].owner, shooter:wd.lastShooter, after:-1, done:false };
+}
+function cineProgress(){ // 0 → 1 (슬로·확대 진입 정도)
+  if (!cine) return 0;
+  if (cine.after>=0){
+    var o=(cine.after-FIN.banner)/FIN.out; return o>0?1-smooth(o):1;
+  }
+  return smooth(1-(cine.firstStep-world.steps)/FIN.lead);
+}
+function timeScale(){ var k=cineProgress(); return 1+(FIN.slow-1)*k; }
+function updateCine(dt){
+  if (!cine) return;
+  if (cine.after<0 && world.steps>cine.step) cine.after=0;
+  if (cine.after>=0){
+    var prev=cine.after; cine.after+=dt;
+    if (prev<FIN.hold && cine.after>=FIN.hold){ Sfx.win(); }
+    if (cine.after>FIN.banner+FIN.out) cine=null;
+  }
+}
+function camera(){
+  var k=cineProgress(); if (!k) return {x:CW/2,y:CH/2,z:1,k:0};
+  var f=w2s(cine.x,cine.y), Z=cine.both?FIN.zoomDouble:FIN.zoom, z=1+(Z-1)*k;
+  // 판 밖으로 너무 벗어나지 않게 초점 제한
+  var fx=Math.max(CW*0.25,Math.min(CW*0.75,f.x)), fy=Math.max(CH*0.25,Math.min(CH*0.75,f.y));
+  return {x:CW/2+(fx-CW/2)*k, y:CH/2+(fy-CH/2)*k, z:z, k:k};
+}
+function drawCineOverlay(cam){
+  if (!cine || !cam.k) return;
+  g.setTransform(dpr,0,0,dpr,0,0);
+  var vg=g.createRadialGradient(CW/2,CH/2,CH*0.25,CW/2,CH/2,CH*0.8);
+  vg.addColorStop(0,'rgba(10,12,30,0)'); vg.addColorStop(1,'rgba(10,12,30,'+(0.55*cam.k)+')');
+  g.fillStyle=vg; g.fillRect(0,0,CW,CH);
+  // 위아래 영화 띠
+  var bar=46*cam.k; g.fillStyle='rgba(8,10,24,0.85)'; g.fillRect(0,0,CW,bar); g.fillRect(0,CH-bar,CW,bar);
+  if (cine.after>=FIN.hold){
+    var t=cine.after-FIN.hold, pop=t<0.25?0.6+0.55*smooth(t/0.25):1.15-0.15*smooth((t-0.25)/0.2);
+    var al=cam.k, txt, sub;
+    if (cine.both){ txt='동시 낙하!'; sub=turnNames[cine.shooter]+' 마지막에 튕겨서 패배'; }
+    else { txt=turnNames[1-cine.loser]+' 승리!'; sub=turnNames[cine.loser]+' 알 전멸'; }
+    g.save(); g.globalAlpha=al; g.translate(CW/2,CH*0.42); g.scale(pop,pop);
+    g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round';
+    g.font='96px Jua, sans-serif'; g.lineWidth=16; g.strokeStyle='#1d2a4d'; g.strokeText(txt,0,0);
+    g.fillStyle=cine.both?'#f2b632':'#ffe27a'; g.fillText(txt,0,0);
+    g.font='34px Jua, sans-serif'; g.lineWidth=9; g.strokeText(sub,0,78); g.fillStyle='#f6efe0'; g.fillText(sub,0,78);
+    g.restore();
+  }
+}
+
 // ---------- 그리기 ----------
 function draw(){
   g.setTransform(dpr,0,0,dpr,0,0);
   g.clearRect(0,0,CW,CH);
   var ox=0, oy=0; if (shake>0){ ox=(rand()-0.5)*shake; oy=(rand()-0.5)*shake; }
   g.translate(ox,oy);
+  var cam=camera(); g.translate(CW/2,CH/2); g.scale(cam.z,cam.z); g.translate(-cam.x,-cam.y);
   var tl=w2s(0,0), br=w2s(W,H), bw=br.x-tl.x, bh=br.y-tl.y;
   // 뒤쪽(위 가장자리)으로 떨어지는 알은 판 뒤에
   drawFalling(function(f){ return f.y<0; });
@@ -610,6 +680,7 @@ function draw(){
   for (i=0;i<particles.length;i++){ var p=particles[i], sp=w2s(p.x,p.y), al=1-p.t/p.life;
     g.fillStyle='rgba(255,'+(200+55*al|0)+',120,'+al+')'; g.beginPath(); g.arc(sp.x,sp.y,1.5+2*al,0,Math.PI*2); g.fill(); }
   drawAim();
+  drawCineOverlay(cam);
 }
 function roundRectPath(x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
 function drawStone(s){
@@ -624,7 +695,7 @@ function drawStone(s){
   g.save(); g.translate(p.x,p.y); g.scale(1,TILT); g.rotate(s.a);
   g.drawImage(spr,-sz/2,-sz/2,sz,sz); g.restore();
   // 하이라이트는 회전 무관하게 (흑돌 은은하게)
-  var can=!moving()&&!aim&&canControl(s);
+  var can=!moving()&&!aim&&!cine&&canControl(s);
   if ((hover===s&&can) || (aim&&aim.id===s.id)){
     g.strokeStyle='#ffd34d'; g.lineWidth=3; g.beginPath(); g.ellipse(p.x,p.y,R+4,(R+4)*TILT,0,0,Math.PI*2); g.stroke();
   } else if (can){
@@ -634,7 +705,7 @@ function drawStone(s){
 function drawFalling(filter){
   for (var i=0;i<falling.length;i++){ var f=falling[i]; if (!filter(f)) continue;
     var t=f.t, x=f.x+f.vx*t*0.35, y=f.y+f.vy*t*0.35, p=w2s(x,y);
-    var drop=600*t*t, sc=Math.max(0.2,1-0.55*t), al=t<0.7?1:Math.max(0,1-(t-0.7)/0.4);
+    var drop=(f.y<0?150:600)*t*t, sc=Math.max(0.2,1-0.55*t), al=t<0.7?1:Math.max(0,1-(t-0.7)/0.4);
     var R=P.STONE_R*S*sc, spr=sprites[f.kind], sz=spr.width/dpr*sc;
     g.save(); g.globalAlpha=al;
     g.fillStyle='rgba(0,0,0,'+(0.3*(1-t))+')'; g.beginPath(); g.ellipse(p.x+3,p.y+6+drop*0.15,R*(1-t*0.5),R*TILT*(1-t*0.5),0,0,Math.PI*2); g.fill();
@@ -686,16 +757,15 @@ function log(t){ var d=document.createElement('div'); d.textContent=t; var L=doc
 
 document.getElementById('btnReset').onclick=function(){ Sfx.init(); reset(); };
 document.getElementById('btnUndo').onclick=function(){ if (!history.length){ log('되돌릴 샷이 없습니다.'); return; }
-  world=history.pop(); falling=[]; aim=null; wasMoving=false; if (!document.getElementById('optFree').checked) turn=world.lastShooter!==null?world.lastShooter:turn; updateHud(); log('직전 샷을 되돌렸습니다.'); };
+  world=history.pop(); falling=[]; aim=null; cine=null; wasMoving=false; if (!document.getElementById('optFree').checked) turn=world.lastShooter!==null?world.lastShooter:turn; updateHud(); log('직전 샷을 되돌렸습니다.'); };
 document.getElementById('optFree').onchange=updateHud;
-document.getElementById('optSlow').onchange=function(e){ slow=e.target.checked; };
 document.getElementById('vol').oninput=function(e){ Sfx.setVol(e.target.value/100); };
 document.getElementById('mute').onchange=function(e){ Sfx.setMute(e.target.checked); };
 
 window.addEventListener('resize',resize);
 resize(); reset();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){});
-window.__game={get world(){return world;}, P:P, fireTest:function(id,ang,pull){ var s=P.findStone(world,id); var sp=w2s(s.x,s.y); aim={id:id,ang:ang,pull:pull,sx:sp.x,sy:sp.y,rawPrev:null}; fire(); }, w2s:w2s};
+window.__game={get world(){return world;}, get cine(){return cine;}, camera:function(){return camera();}, P:P, fireTest:function(id,ang,pull){ var s=P.findStone(world,id); var sp=w2s(s.x,s.y); aim={id:id,ang:ang,pull:pull,sx:sp.x,sy:sp.y,rawPrev:null}; fire(); }, w2s:w2s};
 requestAnimationFrame(function(t){ lastT=t; tick(t); });
 })();
 </script>

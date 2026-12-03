@@ -46,12 +46,27 @@ const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
     g.fireTest(104, Math.PI / 2, 1); let n = 0; const t0 = performance.now();
     function f() { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(n / 2); } requestAnimationFrame(f); }));
 
+  // 마지막 알 연출: 백 1개만 남기고 흑으로 쳐서 떨어뜨림
+  await page.evaluate(() => { document.getElementById('btnReset').click(); document.getElementById('optFree').checked = false; });
+  await new Promise(r => setTimeout(r, 300));
+  await page.evaluate(() => { const g = window.__game, w = g.world, b = g.P.findStone(w, 3);
+    w.stones.forEach(s => { if (s.owner === 1 && s.id !== 103) s.out = true; });
+    const t = g.P.findStone(w, 103); t.x = b.x; t.y = b.y - 70; g.fireTest(3, -Math.PI / 2, 1); });
+  const samples = [];
+  for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 100));
+    samples.push(await page.evaluate(() => { const c = window.__game.camera(); return { z: c.z, after: window.__game.cine ? window.__game.cine.after : null }; }));
+    if (i === 6) await page.screenshot({ path: out + '/shot_finale_zoom.png' });
+    if (i === 15) await page.screenshot({ path: out + '/shot_finale_banner.png' }); }
+  await new Promise(r => setTimeout(r, 2500));
+  const fin = { maxZoom: Math.max(...samples.map(s => s.z)), bannerShown: samples.some(s => s.after !== null && s.after > 1),
+    endedClean: await page.evaluate(() => window.__game.cine === null && window.__game.camera().z === 1) };
+
   // 작은 창 대응
   await page.setViewport({ width: 1280, height: 720 });
   await new Promise(r => setTimeout(r, 1500));
   await page.screenshot({ path: out + '/shot_small.png' });
 
-  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps }, null, 1));
+  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin }, null, 1));
   await browser.close();
-  process.exit(errors.length ? 1 : 0);
+  process.exit(errors.length || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
 })();
