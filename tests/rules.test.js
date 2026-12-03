@@ -82,15 +82,15 @@ function play(l0, l1, seed, count) {
 }
 const t0 = Date.now();
 for (const [lv, seed] of [['easy', 11], ['normal', 12], ['hard', 13]]) {
-  const g = play(lv, lv, seed);
+  const g = play(lv, lv, seed, 5);
   ok(g.m.over && !g.err, lv + ' vs ' + lv + ' 끝까지 진행 (소프트락 0)', g.n + '샷, 승자 ' + (g.m.winner === 0 ? '흑' : '백') + ' (' + g.m.reason + ')');
 }
 let hardWins = 0, cmpShots = 0;
-for (const seed of [21, 22]) { const a = play('hard', 'easy', seed); const b = play('easy', 'hard', seed + 100);
+for (const seed of [21, 22]) { const a = play('hard', 'easy', seed, 5); const b = play('easy', 'hard', seed + 100, 5);
   hardWins += (a.m.winner === 0) + (b.m.winner === 1); cmpShots += a.n + b.n; }
 ok(hardWins >= 3, '어려움이 쉬움을 이김', '4판 중 ' + hardWins + '승');
-{ const g = play('normal', 'normal', 31, 5); ok(g.m.over && !g.err, '알 5개 옵션 끝까지', g.n + '샷'); }
-{ const g = play('normal', 'normal', 32, 10); ok(g.m.over && !g.err, '알 10개 옵션 끝까지', g.n + '샷'); }
+{ const g = play('normal', 'normal', 31, 4); ok(g.m.over && !g.err, '알 4개 옵션 끝까지', g.n + '샷'); }
+{ const g = play('normal', 'normal', 32, 6); ok(g.m.over && !g.err, '알 6개 옵션 끝까지', g.n + '샷'); }
 { // AI 결정론: 같은 상황 같은 선택
   const m = R.newMatch({ count: 8, seed: 5, augments: false }); const a = R.aiChoose(m, 'hard'), b = R.aiChoose(m, 'hard');
   ok(JSON.stringify(a.inp) === JSON.stringify(b.inp) && !R.canShoot(m, a.inp), 'AI 입력 유효 + 같은 시드 같은 선택');

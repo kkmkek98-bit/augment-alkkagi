@@ -8,7 +8,7 @@ function load() { const ctx = {}; vm.createContext(ctx); vm.runInContext(src + '
 const { Phys: P, Rules: R } = load();
 let fails = 0, shots = 0, games = 0;
 function ok(c, n, i) { console.log('  ' + (c ? '✅ ' : '❌ ') + n + (i ? ' — ' + i : '')); if (!c) fails++; }
-function M(extra) { return R.newMatch(Object.assign({ count: 8, seed: 3, augments: false }, extra || {})); }
+function M(extra) { return R.newMatch(Object.assign({ count: 8, seed: 3, augments: false }, extra || {})); }  // 기능 확인은 8개 배치로
 function give(m, o, k) { R.grant(m, o, k); }
 function clear(m, keep) { m.wd.stones.forEach(s => { if (!keep.includes(s.id)) s.out = true; }); }
 function put(m, id, x, y) { const s = P.findStone(m.wd, id); s.x = x; s.y = y; s.out = false; s.vx = s.vy = 0; return s; }
@@ -17,24 +17,33 @@ const st = (m, id) => P.findStone(m.wd, id);
 
 console.log('[5-a] 증강 선택 흐름');
 {
-  const m = R.newMatch({ count: 8, seed: 11 });
+  const m = R.newMatch({ count: 5, seed: 11 });
   const pk = m.picking;
-  ok(pk && pk.offers[0].length === 3 && pk.offers[1].length === 3 && new Set(pk.offers[0]).size === 3, '시작 시 3장씩 제시', pk.tier + ': ' + pk.offers[0].join(','));
-  ok([...pk.offers[0], ...pk.offers[1]].every(k => R.DEFS[k].tier === pk.tier), '전원 같은 등급');
+  ok(pk && pk.offers[0].length === 3 && pk.offers[1].length === 3 && new Set(pk.offers[0]).size === 3, '시작 시 각자 3장', pk.offers[0].map(k => R.DEFS[k].tier[0] + ':' + k).join(','));
+  // 카드마다 등급 운: 여러 시드에서 섞인 등급이 나오는지, 사람마다 다른지
+  let mixed = 0, differ = 0, tiers = { silver: 0, gold: 0, prism: 0 };
+  for (let sd = 1; sd <= 60; sd++) { const q = R.newMatch({ count: 5, seed: sd }).picking; const t0 = q.offers[0].map(k => R.DEFS[k].tier), t1 = q.offers[1].map(k => R.DEFS[k].tier);
+    if (new Set(t0).size > 1) mixed++; if (t0.join() !== t1.join()) differ++; t0.concat(t1).forEach(t => tiers[t]++); }
+  ok(mixed > 20 && differ > 30, '카드마다·사람마다 등급이 다르게 뜸', '60판 중 섞임 ' + mixed + ', 사람별 다름 ' + differ + ' · 비율 실버 ' + tiers.silver + '/골드 ' + tiers.gold + '/프리즘 ' + tiers.prism);
   ok(R.canShoot(m, { id: 0, ...UP, p: 500 }) === 'picking', '고르는 중엔 발사 불가');
+  let sameTier = true; for (let sd = 1; sd <= 30; sd++) { const q = R.newMatch({ count: 5, seed: sd }); for (let i = 0; i < 3; i++) { const t0 = R.DEFS[q.picking.offers[0][i]].tier; const old = q.picking.offers[0][i];
+      if (!R.refreshCard(q, 0, i) && (R.DEFS[q.picking.offers[0][i]].tier !== t0 || q.picking.offers[0][i] === old)) sameTier = false; } }
+  ok(sameTier, '새로고침은 같은 등급 안에서 다른 카드로 (30판×3장)');
   const before = pk.offers[0][1]; ok(!R.refreshCard(m, 0, 1) && pk.offers[0][1] !== before && R.refreshCard(m, 0, 1) === 'no', '카드마다 새로고침 1회');
   R.pick(m, 0, 0); R.aiPick(m, 1);
   ok(!m.picking && m.aug[0].list.length === 1 && m.aug[1].list.length === 1, '둘 다 고르면 대국 시작');
-  // 두 번째 증강: 5개 잃으면
-  const m2 = R.newMatch({ count: 8, seed: 12 }); R.aiPick(m2, 0); R.aiPick(m2, 1);
-  m2.wd.stones.filter(s => s.owner === 1).slice(0, 4).forEach(s => s.out = true); m2.lostTotal[1] = 4;
-  clear(m2, m2.wd.stones.filter(s => !s.out).map(s => s.id));
-  const a = put(m2, 0, 210, 120), t = m2.wd.stones.find(s => s.owner === 1 && !s.out); put(m2, t.id, 210, 60);
+  // 역전 증강: 알 2개 남은 사람만, 각자 한 번씩
+  const m2 = R.newMatch({ count: 5, seed: 12 }); R.aiPick(m2, 0); R.aiPick(m2, 1);
+  clear(m2, [0, 1, 2, 100, 101, 102]); put(m2, 0, 210, 120); put(m2, 100, 210, 60); put(m2, 101, 60, 60); put(m2, 102, 360, 60); put(m2, 1, 60, 420); put(m2, 2, 360, 420);
   R.runShot(m2, { id: 0, ...UP, p: 1000 }); shots++;
-  ok(m2.picking && m2.picking.round === 2, '알 5개 잃으면 두 번째 증강 (8개 기준)', 'lostTotal=' + m2.lostTotal[1]);
-  R.aiPick(m2, 0); R.aiPick(m2, 1);
-  m2.lostTotal[0] = 9; m2.wd.stones.forEach(s => s.vx = s.vy = 0);
-  ok(m2.augRound === 2, '한 판 최대 2번');
+  ok(m2.picking && m2.picking.round === 2 && m2.picking.who.join() === '1' && m2.picking.done[0], '백 알 2개 남음 → 백만 역전 증강', 'who=' + (m2.picking && m2.picking.who));
+  R.aiPick(m2, 1); ok(!m2.picking && m2.aug[1].list.length === 2 && m2.aug[0].list.length === 1, '백 증강 2개, 흑 1개');
+  // 흑도 나중에 2개 남으면 받음, 백은 다시 안 받음
+  P.findStone(m2.wd, 1).out = true; P.findStone(m2.wd, 2).out = true; put(m2, 0, 210, 400); put(m2, 1, 60, 420); put(m2, 2, 120, 420); P.findStone(m2.wd, 0).out = true;
+  m2.turn = 1; const w = m2.wd.stones.find(s => s.owner === 1 && !s.out); put(m2, w.id, 300, 300);
+  R.runShot(m2, { id: w.id, dx: 1, dy: 0, p: 20 }); shots++;
+  ok(m2.picking && m2.picking.who.join() === '0', '이기던 흑도 2개 남으면 역전 증강', 'who=' + (m2.picking && m2.picking.who));
+  R.aiPick(m2, 0); ok(m2.aug[0].list.length === 2 && m2.aug[1].list.length === 2, '각자 한 번씩만 (최대 2개)');
 }
 
 console.log('[5-b] 실버 (수치)');
@@ -145,7 +154,7 @@ for (const [k, args] of [['tilt', { dir: 1 }], ['vortex', {}], ['shock', {}]]) {
 
 console.log('[5-e] 증강 극한: 모든 증강을 양쪽에게 주고 1판 (AI 어려움 vs 보통)');
 function playFull(seed, opt, lv) {
-  const m = R.newMatch(Object.assign({ count: 8, seed, players: [{ type: 'ai', level: lv[0] }, { type: 'ai', level: lv[1] }] }, opt));
+  const m = R.newMatch(Object.assign({ count: 5, seed, players: [{ type: 'ai', level: lv[0] }, { type: 'ai', level: lv[1] }] }, opt));
   let n = 0, err = null, hashes = [], effects = 0;
   const step = () => {
     if (m.picking) { R.aiPick(m, 0); R.aiPick(m, 1); return; }
@@ -177,13 +186,14 @@ function playFull(seed, opt, lv) {
 }
 
 if (process.argv.includes('--balance')) {
-  console.log('[6] 밸런스 (AI 보통 vs 보통, 조건별 4판)');
-  for (const [label, opt] of [['증강 없음', { augments: false }], ['실버만', { forceTier: 'silver' }], ['전부 프리즘', { forceTier: 'prism' }]]) {
-    let tot = 0, first = 0, fast = 0, eff = 0;
+  console.log('[6] 밸런스 (AI 보통 vs 보통, 알 5개, 조건별 4판)');
+  for (const [label, opt] of [['증강 없음', { augments: false }], ['기본 (카드별 등급 운)', {}], ['실버만', { forceTier: 'silver' }], ['전부 프리즘', { forceTier: 'prism' }]]) {
+    let tot = 0, first = 0, fast = 0, eff = 0, cb = 0, cbWin = 0;
     for (let i = 0; i < 4; i++) { const g = playFull(500 + i * 13, opt, ['normal', 'normal']);
       if (!g.m.over || g.err) ok(false, label + ' 진행 오류', g.err);
-      tot += g.n; eff += g.effects; if (g.m.winner === 0) first++; if (g.n <= 3) fast++; }
-    console.log('  📊 ' + label + ': 평균 ' + (tot / 4).toFixed(1) + '샷/판, 선공(흑) 승 ' + first + '/4, 3샷 이하로 끝난 판 ' + fast + ', 판 효과 ' + eff + '회');
+      tot += g.n; eff += g.effects; if (g.m.winner === 0) first++; if (g.n <= 2) fast++;
+      const c = g.m.comeback; if (c[0] !== c[1]) { cb++; if (c[g.m.winner]) cbWin++; } }
+    console.log('  📊 ' + label + ': 평균 ' + (tot / 4).toFixed(1) + '샷/판, 선공(흑) 승 ' + first + '/4, 2샷 이하로 끝난 판 ' + fast + ', 판 효과 ' + eff + '회' + (opt.augments === false ? '' : ', 한쪽만 역전 증강 받은 판 ' + cb + ' 중 받은 쪽 승 ' + cbWin));
   }
 }
 console.log('\n결과: ' + games + '판, ' + shots + '샷, 실패 ' + fails + '건');

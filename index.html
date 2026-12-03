@@ -85,7 +85,7 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
 #cards{display:flex;gap:18px;justify-content:center}
 .card{width:260px;min-height:300px;border:5px solid var(--navy);border-radius:22px;box-shadow:0 7px 0 var(--navy);padding:18px 16px;cursor:pointer;display:flex;flex-direction:column;align-items:center;text-align:center;transition:transform .1s}
 .card:hover{transform:translateY(-6px) rotate(-1deg)}
-.card .ci{font-size:46px}.card .cn{font-size:30px;margin:6px 0}.card .ck{font-size:15px;background:var(--navy);color:#fff;border-radius:10px;padding:2px 10px}
+.card .ci{font-size:46px}.card .ct{font-size:15px;color:#2c3d6b;margin-top:2px}.card .cn{font-size:30px;margin:6px 0}.card .ck{font-size:15px;background:var(--navy);color:#fff;border-radius:10px;padding:2px 10px}
 .card .cd{flex:1;margin-top:12px;font-size:17px;line-height:1.45;font-family:'Malgun Gothic',sans-serif}
 .card .rf{font-family:var(--font);font-size:15px;margin-top:10px;border:3px solid var(--navy);border-radius:10px;background:#fffaf0;color:var(--navy);padding:4px 10px;cursor:pointer}
 .card .rf:disabled{opacity:.4;cursor:default}
@@ -146,13 +146,13 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
   <div id="overlay">
     <div class="modal" id="menuBox">
       <h2>증강 <b>알까기</b></h2>
-      <div class="sub">판 밖으로 상대 알을 모두 떨어뜨리면 승리!</div>
+      <div class="sub">판 밖으로 상대 알을 모두 떨어뜨리면 승리! · 알이 2개 남으면 역전의 증강</div>
       <div class="opt"><span>상대</span><div class="seg" data-k="opp">
         <button data-v="human">둘이서 (같은 화면)</button><button data-v="easy">AI 쉬움</button><button data-v="normal" class="on">AI 보통</button><button data-v="hard">AI 어려움</button></div></div>
       <div class="opt"><span>내 알</span><div class="seg" data-k="color">
         <button data-v="0" class="on">흑 (선공)</button><button data-v="1">백 (후공)</button></div></div>
       <div class="opt"><span>알 개수</span><div class="seg" data-k="count">
-        <button data-v="5">5개</button><button data-v="8" class="on">8개</button><button data-v="10">10개</button></div></div>
+        <button data-v="4">4개</button><button data-v="5" class="on">5개</button><button data-v="6">6개</button></div></div>
       <div class="opt"><span>증강</span><div class="seg" data-k="aug">
         <button data-v="1" class="on">켬</button><button data-v="0">끔</button></div></div>
       <div class="opt"><span>떨어뜨리면 한 번 더</span><div class="seg" data-k="chain">
@@ -176,7 +176,7 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
       </div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v5</div>
+  <div id="version">augment-alkkagi v6</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -593,16 +593,16 @@ var Rules = (function(){
 
   // o: {count, chain, seed, players:[...], augments:true, forceTier:'silver'|...}
   function newMatch(o){
-    var wd = P.createWorld(); P.setup1v1(wd, o.count||8);
+    var wd = P.createWorld(); P.setup1v1(wd, o.count||5);
     wd.stones.forEach(function(s){ s.kMass=1; s.kR=1; s.tMass=1; s.tFric=1; });
-    var m = { wd:wd, count:o.count||8, chain:o.chain!==false, seed:(o.seed>>>0)||1,
+    var m = { wd:wd, count:o.count||5, chain:o.chain!==false, seed:(o.seed>>>0)||1,
       players:o.players||[{type:'human'},{type:'ai',level:'normal'}],
       turn:0, turnNo:0, shots:0, over:false, winner:null, reason:'', pending:null, streak:0,
-      augOn:o.augments!==false, forceTier:o.forceTier||null, augRound:0, picking:null,
+      augOn:o.augments!==false, forceTier:o.forceTier||null, augRound:0, picking:null, comeback:[false,false],
       aug:[{list:[]},{list:[]}], shotMods:{}, bonusShots:0, effects:[], timeThief:[false,false], mirror:[false,false],
       revengeNext:[false,false], usedChain:[false,false], unyDone:[false,false], lostTotal:[0,0], nextId:[200,300], log:[],
       stats:{ shots:[0,0], knocked:[0,0], selfOut:[0,0], bestStreak:[0,0], maxPower:[0,0], augUsed:[{},{}] } };
-    if (m.augOn) startPick(m,1);
+    if (m.augOn) startPick(m,1,[0,1]);
     return m;
   }
   function alive(m,o){ var c=0, st=m.wd.stones; for (var i=0;i<st.length;i++) if (st[i].owner===o && !st[i].out) c++; return c; }
@@ -631,24 +631,31 @@ var Rules = (function(){
   }
 
   // ===================== 증강 선택 =====================
-  function rollTier(m,round){
+  // 카드마다 등급을 따로 굴림 (사람마다·카드마다 다름) — 시작 / 역전(알 2개 남았을 때)
+  var TIER_ODDS = { 1:[0.5,0.85], 2:[0.25,0.7] };   // [실버까지, 골드까지] 누적 확률
+  function rollTier(m,r,round){
     if (m.forceTier) return m.forceTier;
-    var r=rngFor(m,round*97)(), w=round===1?[0.5,0.85]:[0.2,0.65];
-    return r<w[0]?'silver':r<w[1]?'gold':'prism';
+    var x=r(), w=TIER_ODDS[round]||TIER_ODDS[1];
+    return x<w[0]?'silver':x<w[1]?'gold':'prism';
   }
-  function startPick(m,round){
-    var tier=rollTier(m,round), offers=[[],[]];
-    for (var o=0;o<2;o++){
-      var pool=TIERS[tier].filter(function(k){ return !has(m,o,k); }), r=rngFor(m,round*1000+o*31+5);
-      for (var i=0;i<3 && pool.length;i++){ var j=Math.floor(r()*pool.length); offers[o].push(pool[j]); pool.splice(j,1); }
-    }
-    m.augRound=round;
-    m.picking={round:round, tier:tier, offers:offers, refresh:[[1,1,1],[1,1,1]], done:[false,false], seen:[offers[0].slice(),offers[1].slice()]};
+  function startPick(m,round,who){
+    var offers=[[],[]], done=[true,true];
+    who.forEach(function(o){
+      done[o]=false; var r=rngFor(m,round*1000+o*31+5);
+      for (var i=0;i<3;i++){
+        var tier=rollTier(m,r,round), pool=TIERS[tier].filter(function(k){ return !has(m,o,k) && offers[o].indexOf(k)<0; });
+        if (!pool.length) pool=Object.keys(DEFS).filter(function(k){ return !has(m,o,k) && offers[o].indexOf(k)<0; });
+        offers[o].push(pool[Math.floor(r()*pool.length)]);
+      }
+    });
+    m.augRound=Math.max(m.augRound,round);
+    m.picking={round:round, who:who.slice(), offers:offers, refresh:[[1,1,1],[1,1,1]], done:done, seen:[offers[0].slice(),offers[1].slice()]};
   }
   function refreshCard(m,o,idx){
     var pk=m.picking; if (!pk || pk.done[o] || !pk.refresh[o][idx]) return 'no';
-    var pool=TIERS[pk.tier].filter(function(k){ return !has(m,o,k) && pk.offers[o].indexOf(k)<0 && pk.seen[o].indexOf(k)<0; });
-    if (!pool.length) pool=TIERS[pk.tier].filter(function(k){ return !has(m,o,k) && pk.offers[o].indexOf(k)<0; });
+    var tier=DEFS[pk.offers[o][idx]].tier;   // 새로고침은 같은 등급 안에서만
+    var pool=TIERS[tier].filter(function(k){ return !has(m,o,k) && pk.offers[o].indexOf(k)<0 && pk.seen[o].indexOf(k)<0; });
+    if (!pool.length) pool=TIERS[tier].filter(function(k){ return !has(m,o,k) && pk.offers[o].indexOf(k)<0; });
     if (!pool.length) return 'empty';
     var r=rngFor(m,pk.round*1000+o*31+idx*7+77+pk.seen[o].length);
     var k=pool[Math.floor(r()*pool.length)]; pk.offers[o][idx]=k; pk.seen[o].push(k); pk.refresh[o][idx]=0; return null;
@@ -670,7 +677,7 @@ var Rules = (function(){
     refreshStones(m);
   }
   function aiPick(m,o){
-    var pk=m.picking, best=0, bs=-1;
+    var pk=m.picking, best=0, bs=-1; if (!pk || pk.done[o]) return 'no';
     pk.offers[o].forEach(function(k,i){ var sc=AI_RATE[k]||1; if (sc>bs){ bs=sc; best=i; } });
     return pick(m,o,best);
   }
@@ -799,9 +806,10 @@ var Rules = (function(){
         if (!res.extra && m.bonusShots>0){ m.bonusShots--; res.extra=true; res.events.push('bonus'); }
       }
       if (!res.extra){ m.turn = o; m.streak = 0; m.bonusShots=0; m.shotMods={}; m.turnNo++; expire(m); }
-      // 두 번째 증강: 누군가 알을 (8개 기준 5개) 잃으면
-      var th=Math.max(2,Math.round(m.count*5/8));
-      if (m.augOn && m.augRound===1 && (m.lostTotal[0]>=th || m.lostTotal[1]>=th)){ startPick(m,2); res.events.push('pick2'); }
+      // 역전 증강: 알이 2개 남은 사람 (각자 한 번씩)
+      var who=[];
+      for (var q2=0;q2<2;q2++) if (m.augOn && !m.comeback[q2] && alive(m,q2)<=2 && m.count>2){ m.comeback[q2]=true; who.push(q2); }
+      if (who.length){ startPick(m,2,who); res.events.push('pick2'); }
     }
     refreshStones(m);
     res.over = m.over;
@@ -942,7 +950,7 @@ var Rules = (function(){
     c.shotMods={}; for (var q in m.shotMods) c.shotMods[q]=m.shotMods[q];
     c.effects=m.effects.slice(); c.timeThief=m.timeThief.slice(); c.mirror=m.mirror.slice(); c.revengeNext=m.revengeNext.slice();
     c.stats={ shots:[0,0], knocked:[0,0], selfOut:[0,0], bestStreak:[0,0], maxPower:[0,0], augUsed:[{},{}] };
-    c.lostTotal=m.lostTotal.slice(); c.usedChain=m.usedChain.slice(); c.unyDone=m.unyDone.slice(); c.nextId=m.nextId.slice();
+    c.lostTotal=m.lostTotal.slice(); c.comeback=m.comeback.slice(); c.usedChain=m.usedChain.slice(); c.unyDone=m.unyDone.slice(); c.nextId=m.nextId.slice();
     return c;
   }
 
@@ -1114,7 +1122,7 @@ function makeSprite(kind){
 // ---------- 게임(연습판) 상태 ----------
 function clearFx(){ targeting=null; splash=null; popups=[]; aim=null; falling=[]; particles=[]; cine=null; ai=null; toast=null; wasMoving=false; shotCount=0; simAcc=0; }
 function reset(){ // 연습 판
-  mode='practice'; m=null; world=P.createWorld(); P.setup1v1(world,8); history=[]; turn=0; clearFx();
+  mode='practice'; m=null; world=P.createWorld(); P.setup1v1(world,5); history=[]; turn=0; clearFx();
   document.getElementById('practiceCtl').style.display=''; document.getElementById('btnResign').style.display='none';
   document.getElementById('panelTitle').textContent='연습 판';
   updateHud(); renderAug(); document.getElementById('helpPanel').style.display=''; log('연습 판을 놓았습니다.');
@@ -1227,7 +1235,7 @@ function endShot(){
       log(m.reason==='simul'?'동시 낙하 — 마지막에 튕긴 '+turnNames[1-m.winner]+' 패배':turnNames[m.winner]+' 승리!');
       updateHud(); return;
     }
-    r.events.forEach(function(ev){ var tx={insurance:'보험 발동!', chainrevive:'연쇄 보상: 부활!', bonus:'추가 튕김!', pick2:'두 번째 증강!'}[ev];
+    r.events.forEach(function(ev){ var tx={insurance:'보험 발동!', chainrevive:'연쇄 보상: 부활!', bonus:'추가 튕김!', pick2:'역전의 증강!'}[ev];
       if (ev.indexOf('unyielding')===0) tx='불굴!'; if (tx){ log(tx); if (ev!=='pick2') toast={text:tx, t:0}; } });
     renderAug(); updateHud();
     if (m.picking){ checkPick(); return; }
@@ -1350,11 +1358,11 @@ function checkPick(){
   return true;
 }
 function showPick(o){
-  pickWho=o; var pk=m.picking, d0=Rules.TIER_NAME[pk.tier];
-  document.getElementById('pickTitle').innerHTML=TIER_ICON[pk.tier]+' '+d0+' 증강 선택 <small>'+(pk.round===1?'시작':'두 번째')+' · '+turnNames[o]+' '+playerLabel(o)+'</small>';
+  pickWho=o; var pk=m.picking;
+  document.getElementById('pickTitle').innerHTML=(pk.round===1?'✨ 증강 선택':'🔥 역전의 증강')+' <small>'+(pk.round===1?'시작':'알 2개 남음')+' · '+turnNames[o]+' '+playerLabel(o)+' · 카드마다 등급은 운!</small>';
   var html=''; pk.offers[o].forEach(function(k,i){ var d=Rules.DEFS[k], c=TIER_COL[d.tier];
     html+='<div class="card" data-i="'+i+'" style="background:linear-gradient(160deg,'+c[0]+' 55%,'+c[1]+')"><div class="ci">'+TIER_ICON[d.tier]+'</div><div class="cn">'+d.name+'</div>'+
-      '<div class="ck">'+(d.kind==='active'?'액티브 '+d.uses+'회':d.kind==='passive'?'패시브':'즉시')+'</div><div class="cd">'+d.desc+'</div>'+
+      '<div class="ct">'+Rules.TIER_NAME[d.tier]+'</div><div class="ck">'+(d.kind==='active'?'액티브 '+d.uses+'회':d.kind==='passive'?'패시브':'즉시')+'</div><div class="cd">'+d.desc+'</div>'+
       '<button class="rf" data-r="'+i+'"'+(pk.refresh[o][i]?'':' disabled')+'>↻ 새로고침'+(pk.refresh[o][i]?'':' (사용함)')+'</button></div>'; });
   document.getElementById('cards').innerHTML=html;
   ['menuBox','resultBox'].forEach(function(id){ document.getElementById(id).style.display='none'; });
@@ -1642,7 +1650,7 @@ function drawAim(){
 // ---------- HUD ----------
 function dots(n,total,c){ var s=''; for (var i=0;i<total;i++) s+='<span class="pip '+c+(i<n?'':' lost')+'"></span>'; return s; }
 function updateHud(){
-  var total=m?Math.max(m.count,alive(0),alive(1)):8;
+  var total=m?Math.max(m.count,alive(0),alive(1)):Math.max(5,alive(0),alive(1));
   document.getElementById('cntB').innerHTML=dots(alive(0),total,'b');
   document.getElementById('cntW').innerHTML=dots(alive(1),total,'w');
   var tm=document.getElementById('timer'), bar=document.getElementById('timerBar');
