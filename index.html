@@ -87,8 +87,11 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
 .card:hover{transform:translateY(-6px) rotate(-1deg)}
 .card .ci{font-size:46px}.card .ct{font-size:15px;color:#2c3d6b;margin-top:2px}.card .cn{font-size:30px;margin:6px 0}.card .ck{font-size:15px;background:var(--navy);color:#fff;border-radius:10px;padding:2px 10px}
 .card .cd{flex:1;margin-top:12px;font-size:17px;line-height:1.45;font-family:'Malgun Gothic',sans-serif}
-.card .rf{font-family:var(--font);font-size:15px;margin-top:10px;border:3px solid var(--navy);border-radius:10px;background:#fffaf0;color:var(--navy);padding:4px 10px;cursor:pointer}
-.card .rf:disabled{opacity:.4;cursor:default}
+.card .rf-old{font-family:var(--font);font-size:15px;margin-top:10px;border:3px solid var(--navy);border-radius:10px;background:#fffaf0;color:var(--navy);padding:4px 10px;cursor:pointer}
+#refreshRow{display:flex;gap:18px;justify-content:center;margin-top:16px;padding-top:12px;border-top:3px dashed #cdbf9f}
+#refreshRow .rf{width:260px;font-family:var(--font);font-size:17px;border:3px solid var(--navy);border-radius:12px;background:#fffaf0;color:var(--navy);padding:6px 10px;cursor:pointer;box-shadow:0 3px 0 var(--navy)}
+#refreshRow .rf:hover:not(:disabled){background:#ffe9a8}
+#refreshRow .rf:disabled{opacity:.4;cursor:default;box-shadow:none}
 .online{margin-top:18px;border-top:3px dashed #cdbf9f;padding-top:12px}
 .otitle{font-size:22px;margin-bottom:4px}
 .modal input{font-family:var(--font);font-size:18px;border:3px solid var(--navy);border-radius:12px;padding:6px 10px;background:#fffaf0;color:var(--navy)}
@@ -222,6 +225,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
     <div class="modal" id="pickBox" style="display:none">
       <div id="pickTitle"></div>
       <div id="cards"></div>
+      <div id="refreshRow"></div>
     </div>
     <div class="modal" id="resultBox" style="display:none">
       <h2 id="resTitle">흑 승리!</h2>
@@ -235,7 +239,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
       </div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v10</div>
+  <div id="version">augment-alkkagi v11</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -1824,15 +1828,20 @@ function showPick(o){
   document.getElementById('pickTitle').innerHTML=(pk.round===1?'✨ 증강 선택':'🔥 역전의 증강')+' <small>'+(pk.round===1?'시작':'알 '+Rules.comebackAt(m)+'개 남음')+' · '+badgeHtml(o)+' '+ownerName(m.players[o].owner)+' '+playerLabel(o)+' · 카드마다 등급은 운!</small>';
   var html=''; pk.offers[o].forEach(function(k,i){ var d=Rules.DEFS[k], c=TIER_COL[d.tier];
     html+='<div class="card" data-i="'+i+'" style="background:linear-gradient(160deg,'+c[0]+' 55%,'+c[1]+')"><div class="ci">'+TIER_ICON[d.tier]+'</div><div class="cn">'+d.name+'</div>'+
-      '<div class="ct">'+Rules.TIER_NAME[d.tier]+'</div><div class="ck">'+(d.kind==='active'?'액티브 '+d.uses+'회':d.kind==='passive'?'패시브':'즉시')+'</div><div class="cd">'+d.desc+'</div>'+
-      '<button class="rf" data-r="'+i+'"'+(pk.refresh[o][i]?'':' disabled')+'>↻ 새로고침'+(pk.refresh[o][i]?'':' (사용함)')+'</button></div>'; });
+      '<div class="ct">'+Rules.TIER_NAME[d.tier]+'</div><div class="ck">'+(d.kind==='active'?'액티브 '+d.uses+'회':d.kind==='passive'?'패시브':'즉시')+'</div><div class="cd">'+d.desc+'</div></div>'; });
   document.getElementById('cards').innerHTML=html;
+  // 새로고침은 카드 아래 따로 (카드를 잘못 누르는 실수 방지)
+  var rh=''; pk.offers[o].forEach(function(k,i){ rh+='<button class="rf" data-r="'+i+'"'+(pk.refresh[o][i]?'':' disabled')+'>↻ 새로고침'+(pk.refresh[o][i]?' (1회)':' (사용함)')+'</button>'; });
+  document.getElementById('refreshRow').innerHTML=rh;
   ['menuBox','resultBox','waitBox','lobbyBox'].forEach(function(id){ document.getElementById(id).style.display='none'; });
   document.getElementById('pickBox').style.display=''; document.getElementById('overlay').classList.remove('hide');
 }
+document.getElementById('refreshRow').addEventListener('click',function(e){
+  if (pickWho<0||!m||!m.picking) return; Sfx.init();
+  var r=e.target.closest('.rf'); if (r && !r.disabled && m.picking.refresh[pickWho][+r.dataset.r]){ Sfx.click(0.3); act({type:'refresh', pi:pickWho, idx:+r.dataset.r}); }
+});
 document.getElementById('cards').addEventListener('click',function(e){
   if (pickWho<0||!m||!m.picking) return; Sfx.init();
-  var r=e.target.closest('.rf'); if (r){ e.stopPropagation(); if (m.picking.refresh[pickWho][+r.dataset.r]){ Sfx.click(0.3); act({type:'refresh', pi:pickWho, idx:+r.dataset.r}); } return; }
   var c=e.target.closest('.card'); if (!c) return;
   var who=pickWho; act({type:'pick', pi:who, idx:+c.dataset.i});
 });

@@ -110,7 +110,9 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
   await new Promise(r => setTimeout(r, 500));
   await page.screenshot({ path: out + '/shot_pick.png' });
   const pickShown = await page.evaluate(() => document.getElementById('pickBox').style.display !== 'none');
-  await page.click('.card .rf[data-r="0"]'); await new Promise(r => setTimeout(r, 150));
+  const before0 = await page.evaluate(() => window.__game.m.picking.offers[0][0]); await page.click('#refreshRow .rf[data-r="0"]'); await new Promise(r => setTimeout(r, 150));
+  const refreshed = await page.evaluate(b => window.__game.m.picking.offers[0][0] !== b && !window.__game.m.picking.done[0] && document.querySelector('#refreshRow .rf[data-r="0"]').disabled, before0);
+  await page.screenshot({ path: out + '/shot_pick.png' });
   await page.click('.card[data-i="1"]'); await new Promise(r => setTimeout(r, 400));
   const picked = await page.evaluate(() => window.__game.m.aug[0].list.length === 1 && window.__game.m.aug[1].list.length === 1 && !window.__game.m.picking);
   await page.evaluate(() => { const g = window.__game; g.Rules.grant(g.m, 0, 'wall'); g.Rules.grant(g.m, 0, 'tilt'); g.Rules.grant(g.m, 0, 'king'); g.renderAug(); });
@@ -127,7 +129,7 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
   await page.screenshot({ path: out + '/shot_aug_effect.png' });
   let effDone = false; for (let i = 0; i < 60 && !effDone; i++) { await new Promise(r => setTimeout(r, 100)); effDone = await page.evaluate(() => !window.__game.m.pending && window.__game.m.turn === 0); }
   await page.screenshot({ path: out + '/shot_aug_panel.png' });
-  const augUI = { pickShown, picked, wallOk, kingOk, effDone };
+  const augUI = { pickShown, refreshed, picked, wallOk, kingOk, effDone };
   await page.evaluate(() => document.getElementById('btnMenu').click());
 
   // 6인 난전 (최대 인원·최대 알 개수) 성능 + 화면
