@@ -20,16 +20,26 @@ console.log('[3] 규칙 테스트');
   R.shoot(m, { id: 0, ...UP, p: 300 });
   ok(R.canShoot(m, { id: 1, ...UP, p: 300 }) === 'moving', '움직이는 중 발사 거부');
 }
-{ // 연속 턴: 상대만 떨어뜨림 → 한 번 더
+{ // v10: 상대 알 1개만 → 한 번 더 없음
   const m = R.newMatch({ count: 8, seed: 1, augments: false }); clear(m, [0, 1, 100, 101]);
   put(m, 0, 210, 120); put(m, 100, 210, 60); put(m, 1, 60, 400); put(m, 101, 360, 60);
   const r = R.runShot(m, { id: 0, ...UP, p: 1000 }); shots++;
-  ok(r.lostOpp === 1 && r.lostMe === 0 && r.extra && m.turn === 0, '상대 알만 떨어뜨리면 한 번 더', JSON.stringify(r));
+  ok(r.lostOpp === 1 && r.lostMe === 0 && !r.extra && m.turn === 1, '상대 알 1개만 떨어뜨리면 차례 넘어감 (v10)', JSON.stringify(r));
+}
+{ // v10: 한 샷에 상대 알 2개 → 한 번 더
+  let found = false;
+  for (let dx = -2; dx <= 2 && !found; dx += 1) for (let p = 600; p <= 1000 && !found; p += 100) {
+    const m = R.newMatch({ count: 8, seed: 1, augments: false }); clear(m, [0, 1, 100, 101, 102]);
+    put(m, 0, 210 + dx, 100); put(m, 100, 198.5, 30); put(m, 101, 221.5, 30); put(m, 1, 60, 400); put(m, 102, 380, 300);
+    const r = R.runShot(m, { id: 0, ...UP, p }); shots++;
+    if (r.lostOpp >= 2 && r.lostMe === 0) { found = true; ok(r.extra && m.turn === 0, '한 샷에 2개 이상 떨어뜨리면 한 번 더 (v10)', 'lostOpp=' + r.lostOpp); }
+  }
+  if (!found) ok(false, '2개 동시 낙하 상황 재현');
 }
 { // 연속 턴 옵션 끔
   const m = R.newMatch({ count: 8, seed: 1, chain: false, augments: false }); clear(m, [0, 1, 100, 101]);
-  put(m, 0, 210, 120); put(m, 100, 210, 60); put(m, 1, 60, 400); put(m, 101, 360, 60);
-  R.runShot(m, { id: 0, ...UP, p: 1000 }); shots++;
+  put(m, 0, 210, 140); put(m, 100, 210, 80); put(m, 101, 210, 56); put(m, 1, 60, 400); put(m, 102, 380, 300); P.findStone(m.wd, 102).out = false;
+  R.runShot(m, { id: 0, ...UP, p: 900 }); shots++;
   ok(m.turn === 1, '연속 턴 끄면 차례 넘어감');
 }
 { // 자살: 내 알만 떨어짐 → 턴 넘어감, 게임 계속

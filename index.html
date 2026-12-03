@@ -187,7 +187,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
         <button data-v="4">4개</button><button data-v="5" class="on">5개</button><button data-v="6">6개</button></div></div>
       <div class="opt"><span>증강</span><div class="seg" data-k="aug">
         <button data-v="1" class="on">켬</button><button data-v="0">끔</button></div></div>
-      <div class="opt"><span>떨어뜨리면 한 번 더</span><div class="seg" data-k="chain">
+      <div class="opt"><span>2개 이상 떨어뜨리면 한 번 더</span><div class="seg" data-k="chain">
         <button data-v="1" class="on">켬</button><button data-v="0">끔</button></div></div>
       <div class="btns">
         <button class="btn green" id="btnStart">시작!</button>
@@ -235,7 +235,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
       </div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v9</div>
+  <div id="version">augment-alkkagi v10</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -250,12 +250,12 @@ var Phys = (function(){
     dt: 1/240,          // 고정 스텝
     e: 0.88,            // 알끼리 반발계수
     eWall: 0.6,         // 벽 반발
-    mu: 0.25,           // 판 미끄럼 마찰계수 → 감속 ≈ 2.45 m/s^2
+    mu: 0.20,           // 판 미끄럼 마찰계수 → 감속 ≈ 1.96 m/s^2 — v10: 0.25 → 0.20
     linDrag: 0.12,      // 속도 비례 감쇠 (1/s) — 나무결 저항
     contactMu: 0.085,   // 충돌 접선 마찰 (스핀 생성) — v9: 15% 더 미끄럽게 (0.10 → 0.085)
     spinDecel: 40,      // 회전 감속 (rad/s^2)
     curlK: 0.0012,      // 스핀 → 진행 방향 휘는 정도 (작게)
-    maxV: 1000,         // 최대 발사 속도 (mm/s) — v9: 사용자 확정 (v2 1440 → 1000)
+    maxV: 1200,         // 최대 발사 속도 (mm/s) — v10: 사용자 확정 (v9 1000 → 1200)
     snapV: 5,           // 이 속도 미만이면 0으로 스냅 (mm/s)
     snapW: 0.5,         // 회전 스냅 (rad/s)
     stillHold: 0.3,     // 이 시간 동안 멈춰 있으면 턴 종료 (s)
@@ -605,7 +605,7 @@ var Rules = (function(){
     edgegrip:  {tier:'silver', name:'가장자리 버팀', kind:'passive', desc:'판 끝 10mm 안에서 내 알 마찰 2배'},
     spinner:   {tier:'silver', name:'회전 장인',   kind:'passive', desc:'내 알 회전 휨 2배'},
     heavystart:{tier:'silver', name:'묵직한 출발', kind:'passive', desc:'질량 +8%, 마찰 −5%'},
-    insurance: {tier:'silver', name:'보험',        kind:'passive', desc:'내 알이 떨어져도 상대 알 2개 이상 떨어뜨리면 한 번 더'},
+    insurance: {tier:'silver', name:'보험',        kind:'passive', desc:'내 알이 같이 떨어져도 상대 알 2개 이상 떨어뜨리면 한 번 더'},
     aimsense:  {tier:'silver', name:'조준 감각',   kind:'passive', desc:'조준할 때 발사 방향 짧은 선(40mm) 표시'},
     // --- 골드 ---
     iron:      {tier:'gold', name:'쇠구슬',     kind:'active', uses:2, desc:'이번 튕김은 알 질량 2배'},
@@ -931,7 +931,7 @@ var Rules = (function(){
       if (m.eliminated[so]) res.extra=false;
       else if (p.effect) res.extra=true;
       else {
-        res.extra = m.chain && lostOpp>0 && lostMe===0;
+        res.extra = m.chain && lostOpp>=2 && lostMe===0;   // v10: 한 샷에 2개 이상 떨어뜨렸을 때만 한 번 더
         if (!res.extra && m.chain && lostMe>0 && lostOpp>=2 && hasP(m,pi,'insurance')){ res.extra=true; res.events.push('insurance'); credit(pi,'insurance',1); }
         if (!res.extra && m.bonusShots>0){ m.bonusShots--; res.extra=true; res.events.push('bonus'); m.bonusFlag=true; }
       }
@@ -1003,7 +1003,7 @@ var Rules = (function(){
     var sc = lostOpp*100 - lostMe*130 - pen;
     if (a[me]===0) sc -= 100000;
     else if (othersLeft===0) sc += 100000;
-    if (lostOpp>0 && lostMe===0) sc += 25;
+    if (lostOpp>=2 && lostMe===0) sc += 25;
     return sc;
   }
   function gauss(r){ var u=Math.max(1e-9,r()), v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
@@ -1431,7 +1431,9 @@ function endShot(){
     renderAug(); updateHud();
     if (m.picking){ checkPick(); return; }
     if (r.effect){ if ((m.players[m.turn].type==='ai' && authority()) || (window.__autoplay && controls(m.turn))) ai={t:0, phase:'think', choice:null, augDone:false, auto:m.players[m.turn].type!=='ai'}; return; }
-    if (r.extra && r.events.indexOf('bonus')<0){ toast={text:'한 번 더!', t:0}; log(playerTag(m.turn)+' 한 번 더!'); }
+    var combo=(!r.effect&&r.lostOpp>=3)?'TRIPLE!':(!r.effect&&r.lostOpp===2)?'DOUBLE!':'';
+    if (r.extra && r.events.indexOf('bonus')<0){ toast={text:(combo?combo+' ':'')+'한 번 더!', t:0}; log(playerTag(m.turn)+' '+(combo?combo+' ':'')+'한 번 더!'); }
+    else if (combo && !toast) toast={text:combo, t:0};
     beginTurn(); return;
   }
   if (!document.getElementById('optFree').checked) turn=1-turn;
