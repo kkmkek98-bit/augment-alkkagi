@@ -66,7 +66,7 @@ const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
 
   // 대국: 사람(흑) vs AI 보통 — 실제 마우스 샷 → AI 응수 → 시간 초과
   await page.evaluate(() => { document.getElementById('btnMenu').click(); });
-  await page.click('.seg[data-k="opp"] button[data-v="normal"]'); await page.click('#btnStart');
+  await page.click('.seg[data-k="opp"] button[data-v="normal"]'); await page.click('.seg[data-k="aug"] button[data-v="0"]'); await page.click('#btnStart');
   await new Promise(r => setTimeout(r, 400));
   await page.screenshot({ path: out + '/shot_match_start.png' });
   const p3 = await page.evaluate(() => { const g = window.__game, s = g.P.findStone(g.world, 4), p = g.w2s(s.x, s.y);
@@ -85,19 +85,45 @@ const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
   const match = { humanShot: await page.evaluate(() => window.__game.m.stats.shots[0]), aiShot, timeoutFired };
 
   // AI 대 AI 한 판 끝까지 (결과 화면까지)
-  await page.evaluate(() => { const g = window.__game; g.startMatch({ opp: 'hard', color: 0, count: 5, chain: true }); g.m.players[0] = { type: 'ai', level: 'normal' }; g.kick(); });
+  await page.evaluate(() => { const g = window.__game; g.startMatch({ opp: 'hard', color: 0, count: 5, chain: true, aug: false }); g.m.players[0] = { type: 'ai', level: 'normal' }; g.kick(); });
   let done = false, t0 = Date.now();
   while (!done && Date.now() - t0 < 150000) { await new Promise(r => setTimeout(r, 500)); done = await page.evaluate(() => !document.getElementById('overlay').classList.contains('hide') && document.getElementById('resultBox').style.display !== 'none'); }
   await page.screenshot({ path: out + '/shot_result.png' });
   const aiGame = { finished: done, secs: Math.round((Date.now() - t0) / 1000), shots: await page.evaluate(() => window.__game.m.shots) };
   await page.evaluate(() => document.getElementById('btnToMenu').click());
 
+  // 증강: 선택 화면 → 카드 고르기 → 액티브 사용 (UI 클릭)
+  await page.evaluate(() => document.getElementById('btnToMenu').click());
+  await page.click('.seg[data-k="aug"] button[data-v="1"]'); await page.click('#btnStart');
+  await new Promise(r => setTimeout(r, 500));
+  await page.screenshot({ path: out + '/shot_pick.png' });
+  const pickShown = await page.evaluate(() => document.getElementById('pickBox').style.display !== 'none');
+  await page.click('.card .rf[data-r="0"]'); await new Promise(r => setTimeout(r, 150));
+  await page.click('.card[data-i="1"]'); await new Promise(r => setTimeout(r, 400));
+  const picked = await page.evaluate(() => window.__game.m.aug[0].list.length === 1 && window.__game.m.aug[1].list.length === 1 && !window.__game.m.picking);
+  await page.evaluate(() => { const g = window.__game; g.Rules.grant(g.m, 0, 'wall'); g.Rules.grant(g.m, 0, 'tilt'); g.Rules.grant(g.m, 0, 'king'); g.renderAug(); });
+  await page.click('.aug.act[data-k="wall"]'); await new Promise(r => setTimeout(r, 100));
+  const edgePt = await page.evaluate(() => { const g = window.__game, p = g.w2s(210, 5); const r = document.getElementById('board').getBoundingClientRect(); return { x: r.left + p.x * r.width / 1230, y: r.top + p.y * r.height / 930 }; });
+  await page.mouse.click(edgePt.x, edgePt.y); await new Promise(r => setTimeout(r, 300));
+  const wallOk = await page.evaluate(() => window.__game.world.walls.length === 1);
+  await page.click('.aug.act[data-k="king"]'); await new Promise(r => setTimeout(r, 100));
+  const kp = await page.evaluate(() => { const g = window.__game, s = g.P.findStone(g.world, 2), p = g.w2s(s.x, s.y); const r = document.getElementById('board').getBoundingClientRect(); return { x: r.left + p.x * r.width / 1230, y: r.top + p.y * r.height / 930 }; });
+  await page.mouse.click(kp.x, kp.y); await new Promise(r => setTimeout(r, 300));
+  const kingOk = await page.evaluate(() => window.__game.P.findStone(window.__game.world, 2).r > 20);
+  await page.click('.aug.act[data-k="tilt"]'); await new Promise(r => setTimeout(r, 100));
+  await page.click('[data-dir="1"]'); await new Promise(r => setTimeout(r, 900));
+  await page.screenshot({ path: out + '/shot_aug_effect.png' });
+  let effDone = false; for (let i = 0; i < 60 && !effDone; i++) { await new Promise(r => setTimeout(r, 100)); effDone = await page.evaluate(() => !window.__game.m.pending && window.__game.m.turn === 0); }
+  await page.screenshot({ path: out + '/shot_aug_panel.png' });
+  const augUI = { pickShown, picked, wallOk, kingOk, effDone };
+  await page.evaluate(() => document.getElementById('btnMenu').click());
+
   // 작은 창 대응
   await page.setViewport({ width: 1280, height: 720 });
   await new Promise(r => setTimeout(r, 1500));
   await page.screenshot({ path: out + '/shot_small.png' });
 
-  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin, match, aiGame }, null, 1));
+  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin, match, aiGame, augUI }, null, 1));
   await browser.close();
-  process.exit(errors.length || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
+  process.exit(errors.length || !Object.values(augUI).every(Boolean) || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
 })();
