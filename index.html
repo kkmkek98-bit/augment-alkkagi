@@ -30,7 +30,7 @@ body{background:
 .stoneIcon.white{background:radial-gradient(circle at 35% 30%,#fff,#d8d2c4 75%)}
 .count{display:inline-flex;gap:3px}
 .pip{width:14px;height:14px;border-radius:50%;border:2px solid var(--navy)}
-.pip.b{background:#1b1b1f}.pip.w{background:#fbf8f0}.pip.lost{background:transparent;border-style:dashed;opacity:.45}
+
 #side{position:absolute;left:1236px;top:12px;width:352px;height:976px;display:flex;flex-direction:column;gap:10px}
 .panel{background:var(--hanji);border:4px solid var(--navy);border-radius:18px;box-shadow:0 5px 0 var(--navy),0 0 0 3px rgba(246,239,224,.18);padding:14px 16px}
 .panel{padding:10px 16px}
@@ -89,20 +89,43 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
 .card .cd{flex:1;margin-top:12px;font-size:17px;line-height:1.45;font-family:'Malgun Gothic',sans-serif}
 .card .rf{font-family:var(--font);font-size:15px;margin-top:10px;border:3px solid var(--navy);border-radius:10px;background:#fffaf0;color:var(--navy);padding:4px 10px;cursor:pointer}
 .card .rf:disabled{opacity:.4;cursor:default}
+.online{margin-top:18px;border-top:3px dashed #cdbf9f;padding-top:12px}
+.otitle{font-size:22px;margin-bottom:4px}
+.modal input{font-family:var(--font);font-size:18px;border:3px solid var(--navy);border-radius:12px;padding:6px 10px;background:#fffaf0;color:var(--navy)}
+.msg{color:var(--red);font-size:17px;min-height:22px;text-align:center}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:13px;border:3px solid var(--navy);color:#fff;font-size:15px;text-shadow:0 1px 0 #000,0 -1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
+.badge.sm{min-width:20px;height:20px;font-size:12px;border-width:2px;vertical-align:middle}
+.slot{display:flex;align-items:center;gap:10px;font-size:20px;padding:6px 8px;border-bottom:2px dashed #cdbf9f}
+.slot .sname{flex:1}.slot .steam{font-size:15px;color:#6a5a3c}
+#lobbyBox{width:720px}
+#lobbyChat{height:90px;overflow:auto;font-size:14px;font-family:'Malgun Gothic',sans-serif;background:#fffaf0;border:2px solid #cdbf9f;border-radius:10px;padding:4px 8px;margin:10px 0 6px}
+#lobbyChat .sys,#chatLog .sys{color:#8a7a5a}
+.tab{font-family:var(--font);font-size:15px;border:2px solid var(--navy);background:#fffaf0;color:var(--navy);border-radius:8px;padding:1px 8px;margin-left:4px;cursor:pointer;position:relative}
+.tab.on{background:var(--navy);color:#fff}
+#chatDot{display:none;position:absolute;right:-4px;top:-4px;width:10px;height:10px;border-radius:5px;background:var(--red)}
+#chatWrap{flex:1;flex-direction:column;min-height:0}
+#chatLog{flex:1;overflow:auto;font-size:15px;line-height:1.5;font-family:'Malgun Gothic',sans-serif}
+#chatIn{font-family:inherit;font-size:15px;border:2px solid var(--navy);border-radius:8px;padding:4px 8px;margin-top:4px}
+#counts{display:flex;gap:10px;align-items:center}
+.cgrp{display:inline-flex;align-items:center;gap:4px}.cgrp.dead{opacity:.35}
+.cgrp .pname{font-size:15px}
+.pip[data-lost]{border-style:dashed;opacity:.45}
+#resultBox.wide{width:1000px}
+table.stats th.win{background:#fff1b8;border-radius:8px}
+.augWho.elim{opacity:.45;text-decoration:line-through}
 #version{position:absolute;right:20px;bottom:8px;color:#8d97bd;font-size:13px;font-family:sans-serif}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <div id="stage">
   <div id="topbar">
     <div class="title">증강 <b>알까기</b></div>
     <div class="dancheong"></div>
-    <div id="modeLabel" style="font-size:16px;color:#6a5a3c">3단계 · 증강</div>
+    <div id="modeLabel" style="font-size:16px;color:#6a5a3c">대국</div>
     <div id="turnBox">
-      <span id="turnText">흑 차례</span><span id="turnIcon" class="stoneIcon black"></span><span id="timer" style="min-width:52px;text-align:right"></span>
-      <span style="width:14px"></span>
-      <span class="stoneIcon black"></span><span id="nameB" style="font-size:16px"></span><span class="count" id="cntB"></span>
-      <span class="stoneIcon white"></span><span id="nameW" style="font-size:16px"></span><span class="count" id="cntW"></span>
+      <span id="turnText">흑 차례</span><span id="turnIcon" class="stoneIcon"></span><span id="timer" style="min-width:46px;text-align:right"></span>
+      <span id="counts"></span>
     </div>
     <div id="timerBar"></div>
   </div>
@@ -139,17 +162,22 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
       </div>
     </div>
     <div class="panel" style="flex:1;display:flex;flex-direction:column;min-height:120px;max-height:260px">
-      <h3>기록</h3>
+      <h3><span>기록</span><span id="tabs" style="display:none;margin-left:auto"><button class="tab on" data-tab="log">로그</button><button class="tab" data-tab="chat">채팅<span id="chatDot"></span></button></span></h3>
       <div id="log"></div>
+      <div id="chatWrap" style="display:none"><div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="채팅 입력 후 Enter"></div>
     </div>
   </div>
   <div id="overlay">
     <div class="modal" id="menuBox">
       <h2>증강 <b>알까기</b></h2>
       <div class="sub">판 밖으로 상대 알을 모두 떨어뜨리면 승리! · 알이 2개 남으면 역전의 증강</div>
+      <div class="opt"><span>모드</span><div class="seg" data-k="mode">
+        <button data-v="1v1" class="on">1대1</button><button data-v="team">팀전 2대2</button><button data-v="ffa">난전</button></div></div>
+      <div class="opt" id="ffanRow" style="display:none"><span>난전 인원</span><div class="seg" data-k="ffan">
+        <button data-v="3">3인</button><button data-v="4" class="on">4인</button><button data-v="5">5인</button><button data-v="6">6인</button></div></div>
       <div class="opt"><span>상대</span><div class="seg" data-k="opp">
         <button data-v="human">둘이서 (같은 화면)</button><button data-v="easy">AI 쉬움</button><button data-v="normal" class="on">AI 보통</button><button data-v="hard">AI 어려움</button></div></div>
-      <div class="opt"><span>내 알</span><div class="seg" data-k="color">
+      <div class="opt" id="colorRow"><span>내 알</span><div class="seg" data-k="color">
         <button data-v="0" class="on">흑 (선공)</button><button data-v="1">백 (후공)</button></div></div>
       <div class="opt"><span>알 개수</span><div class="seg" data-k="count">
         <button data-v="4">4개</button><button data-v="5" class="on">5개</button><button data-v="6">6개</button></div></div>
@@ -161,7 +189,32 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
         <button class="btn green" id="btnStart">시작!</button>
         <button class="btn yellow" id="btnPractice">연습 판</button>
       </div>
+      <div class="online">
+        <div class="otitle">🌐 온라인 (각자 노트북으로)</div>
+        <div class="opt"><span>내 이름</span><input id="nameIn" maxlength="8" placeholder="이름 (8자)"></div>
+        <div class="opt"><button class="btn" id="btnHost">방 만들기</button><span style="flex:1"></span><input id="codeIn" maxlength="6" placeholder="방 코드" style="width:130px;text-transform:uppercase"><button class="btn green" id="btnJoin">참가</button></div>
+        <div id="joinHint" style="display:none" class="sub">⬆ 초대 링크로 들어왔어요</div>
+        <div id="menuMsg" class="msg"></div>
+      </div>
     </div>
+    <div class="modal" id="lobbyBox" style="display:none">
+      <h2>방 <b id="lobbyCode"></b></h2>
+      <div class="sub" id="lobbyTitle"></div>
+      <div class="opt"><input id="lobbyLink" readonly style="flex:1"><button class="btn mini" id="btnCopy">링크 복사</button></div>
+      <div id="lobbyStatus" class="msg"></div>
+      <div id="lobbySlots"></div>
+      <div id="lobbyHostOpts">
+        <div class="opt"><span>모드</span><div class="seg" data-k="lmode"><button data-v="1v1" class="on">1대1</button><button data-v="team">팀전 2대2</button><button data-v="ffa">난전</button></div></div>
+        <div class="opt" id="lnRow" style="display:none"><span>인원</span><div class="seg" data-k="ln"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6">6</button></div></div>
+        <div class="opt" id="lcountRow"><span>알 개수</span><div class="seg" data-k="lcount"><button data-v="4">4</button><button data-v="5" class="on">5</button><button data-v="6">6</button></div></div>
+        <div class="opt"><span>빈자리 AI</span><div class="seg" data-k="lai"><button data-v="easy">쉬움</button><button data-v="normal" class="on">보통</button><button data-v="hard">어려움</button></div></div>
+        <div class="opt"><span>증강 · 한 번 더</span><div class="seg" data-k="laug"><button data-v="1" class="on">증강 켬</button><button data-v="0">끔</button></div><div class="seg" data-k="lchain"><button data-v="1" class="on">한 번 더 켬</button><button data-v="0">끔</button></div></div>
+      </div>
+      <div id="lobbyChat"></div>
+      <input id="lobbyChatIn" maxlength="80" placeholder="채팅 (Enter)" style="width:100%">
+      <div class="btns"><button class="btn green" id="btnLobbyStart">시작!</button><button class="btn red" id="btnLobbyLeave">나가기</button></div>
+    </div>
+    <div class="modal" id="waitBox" style="display:none"><h2>잠깐!</h2><div class="sub" id="waitText"></div></div>
     <div class="modal" id="pickBox" style="display:none">
       <div id="pickTitle"></div>
       <div id="cards"></div>
@@ -176,7 +229,7 @@ table.stats td:first-child{text-align:left;color:#6a5a3c}
       </div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v6</div>
+  <div id="version">augment-alkkagi v7</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -591,27 +644,73 @@ var Rules = (function(){
   var SHOT_MODS = ['iron','pierce','cannon','bomb','magnet','curve','scope'];
   var EFFECTS = ['tilt','vortex','shock','collapse'];
 
-  // o: {count, chain, seed, players:[...], augments:true, forceTier:'silver'|...}
-  function newMatch(o){
-    var wd = P.createWorld(); P.setup1v1(wd, o.count||5);
+  // ===================== 모드·배치 =====================
+  // mode: '1v1' | 'team' | 'ffa'.  players[pi] = {type:'human'|'ai', level, owner}
+  // 소유자(owner) = 알 색. 1대1·팀전은 0(흑)/1(백), 난전은 사람마다 하나.
+  // 집(home): 알이 놓이는 가장자리. edge 0=아래 1=위 2=왼쪽 3=오른쪽, [a,b] = 그 가장자리를 따라 쓰는 구간(0~1)
+  var HOMES = {
+    2:[{e:0,a:0,b:1},{e:1,a:0,b:1}],
+    3:[{e:0,a:0,b:1},{e:1,a:0,b:0.5},{e:1,a:0.5,b:1}],
+    4:[{e:0,a:0,b:1},{e:1,a:0,b:1},{e:2,a:0.15,b:0.85},{e:3,a:0.15,b:0.85}],
+    5:[{e:0,a:0,b:0.5},{e:0,a:0.5,b:1},{e:1,a:0,b:1},{e:2,a:0.2,b:0.8},{e:3,a:0.2,b:0.8}],
+    6:[{e:0,a:0,b:0.5},{e:0,a:0.5,b:1},{e:1,a:0,b:0.5},{e:1,a:0.5,b:1},{e:2,a:0.2,b:0.8},{e:3,a:0.2,b:0.8}]
+  };
+  var HOME_IN = 55;  // 가장자리에서 알 줄까지 거리 (mm)
+  function homePoint(h,t,depth){ // 가장자리 h 위 비율 t 지점에서 depth만큼 안쪽
+    if (h.e===0) return {x:W*t, y:H-depth}; if (h.e===1) return {x:W*t, y:depth};
+    if (h.e===2) return {x:depth, y:H*t}; return {x:W-depth, y:H*t};
+  }
+  function ffaCount(n){ return n<=3?4:3; }
+  function layout(m){
+    var wd=m.wd; wd.stones.length=0;
+    if (m.nO===2){ P.setup1v1(wd, m.count); }
+    else for (var o=0;o<m.nO;o++){
+      var h=m.homes[o], c=m.count, span=h.b-h.a, step=Math.min(0.105, span*0.8/Math.max(1,c-1));
+      var mid=(h.a+h.b)/2;
+      for (var i=0;i<c;i++){ var t=mid+(i-(c-1)/2)*step*(h.e<2?1:W/H), p=homePoint(h,t,HOME_IN); wd.stones.push(P.makeStone(o*100+i,o,p.x,p.y)); }
+    }
     wd.stones.forEach(function(s){ s.kMass=1; s.kR=1; s.tMass=1; s.tFric=1; });
-    var m = { wd:wd, count:o.count||5, chain:o.chain!==false, seed:(o.seed>>>0)||1,
-      players:o.players||[{type:'human'},{type:'ai',level:'normal'}],
-      turn:0, turnNo:0, shots:0, over:false, winner:null, reason:'', pending:null, streak:0,
-      augOn:o.augments!==false, forceTier:o.forceTier||null, augRound:0, picking:null, comeback:[false,false],
-      aug:[{list:[]},{list:[]}], shotMods:{}, bonusShots:0, effects:[], timeThief:[false,false], mirror:[false,false],
-      revengeNext:[false,false], usedChain:[false,false], unyDone:[false,false], lostTotal:[0,0], nextId:[200,300], log:[],
-      stats:{ shots:[0,0], knocked:[0,0], selfOut:[0,0], bestStreak:[0,0], maxPower:[0,0], augUsed:[{},{}] } };
-    if (m.augOn) startPick(m,1,[0,1]);
+  }
+  function edgeDistOwn(m,o,x,y){ var e=m.homes[o].e; return e===0?H-y:e===1?y:e===2?x:W-x; }
+
+  // o: {mode, count, chain, seed, players:[...], augments:true, forceTier}
+  function newMatch(o){
+    var mode=o.mode||'1v1', players=(o.players||[{type:'human'},{type:'ai',level:'normal'}]).map(function(p,i){
+      var q={type:p.type, level:p.level||'normal', name:p.name||''}; if (p.cid) q.cid=p.cid;
+      q.owner = mode==='ffa' ? i : (mode==='team' ? i%2 : i); return q; });
+    var nO = mode==='ffa' ? players.length : 2;
+    var nP = players.length;
+    var count = o.count || (mode==='ffa' ? ffaCount(nP) : 5);
+    var m = { mode:mode, nO:nO, homes:HOMES[nO], wd:P.createWorld(), count:count, chain:o.chain!==false, seed:(o.seed>>>0)||1,
+      players:players, turn:0, turnNo:0, shots:0, over:false, winner:null, reason:'', pending:null, streak:0,
+      augOn:o.augments!==false, forceTier:o.forceTier||null, augRound:0, picking:null,
+      comeback:fill(nP,false), aug:players.map(function(){ return {list:[]}; }), shotMods:{}, bonusShots:0, effects:[],
+      timeThief:fill(nP,false), mirror:fill(nP,false), revengeNext:fill(nP,false),
+      usedChain:fill(nO,false), unyDone:fill(nO,false), lostTotal:fill(nO,0), nextId:range(nO).map(function(q){ return q*100+50; }), eliminated:fill(nO,false),
+      stats:{ shots:fill(nP,0), knocked:fill(nP,0), selfOut:fill(nP,0), bestStreak:fill(nP,0), maxPower:fill(nP,0), augUsed:players.map(function(){ return {}; }) } };
+    layout(m);
+    if (m.augOn) startPick(m,1,range(nP));
     return m;
   }
+  function fill(n,v){ var a=[]; for (var i=0;i<n;i++) a.push(v); return a; }
+  function range(n){ var a=[]; for (var i=0;i<n;i++) a.push(i); return a; }
+  function ownerOf(m,pi){ return m.players[pi].owner; }
+  function curOwner(m){ return m.players[m.turn].owner; }
   function alive(m,o){ var c=0, st=m.wd.stones; for (var i=0;i<st.length;i++) if (st[i].owner===o && !st[i].out) c++; return c; }
-  function has(m,o,k){ var l=m.aug[o].list; for (var i=0;i<l.length;i++) if (l[i].key===k) return l[i]; return null; }
+  function counts(m){ var b=fill(m.nO,0); m.wd.stones.forEach(function(s){ if (!s.out) b[s.owner]++; }); return b; }
+  function hasP(m,pi,k){ var l=m.aug[pi].list; for (var i=0;i<l.length;i++) if (l[i].key===k) return l[i]; return null; }
+  // 소유자(색) 기준: 같은 색 플레이어 중 하나라도 가지고 있으면 (팀전 공유 알 패시브)
+  function has(m,o,k){ for (var pi=0;pi<m.players.length;pi++) if (m.players[pi].owner===o && hasP(m,pi,k)) return true; return false; }
   function rngFor(m,salt){ return P.rng((m.seed ^ Math.imul(m.shots*131+m.turnNo*7919+(salt||0)+1, 2654435761))>>>0); }
+  // 차례 순서상 다음 상대 플레이어 (살아 있는 색)
+  function nextOpp(m,pi){ var me=ownerOf(m,pi), n=m.players.length;
+    for (var k=1;k<=n;k++){ var q=(pi+k)%n; if (ownerOf(m,q)!==me && !m.eliminated[ownerOf(m,q)]) return q; } return null; }
+  function nextTurn(m){ var n=m.players.length;
+    for (var k=1;k<=n;k++){ var q=(m.turn+k)%n; if (!m.eliminated[ownerOf(m,q)]) return q; } return m.turn; }
 
   // 알 능력치 다시 계산 (증강 패시브 × 개별 배율 × 일시 배율)
   function refreshStones(m){
-    for (var o=0;o<2;o++){
+    for (var o=0;o<m.nO;o++){
       var mm=1, rr=1, ff=1, ee=0, cc=1, eg=0;
       if (has(m,o,'heavy')) mm*=1.15; if (has(m,o,'heavystart')){ mm*=1.08; ff*=0.95; }
       if (has(m,o,'slick')) ff*=0.9; if (has(m,o,'grippy')) ff*=1.15;
@@ -623,15 +722,27 @@ var Rules = (function(){
     }
     var act=m.wd.stones.filter(function(s){return !s.out;}); P.separate(act);
   }
-  function addStone(m,o,rows){
+  function spotFree(m,x,y,r){ var b=m.wd.bounds;
+    if (x-r<b.x0+2||x+r>b.x1-2||y-r<b.y0+2||y+r>b.y1-2) return false;
+    for (var i=0;i<m.wd.stones.length;i++){ var s=m.wd.stones[i]; if (s.out) continue; var dx=s.x-x, dy=s.y-y; if (dx*dx+dy*dy<(s.r+r+1)*(s.r+r+1)) return false; }
+    return true; }
+  function spotNear(m,o,r){
+    if (m.nO===2) return P.freeSpot(m.wd, o===0?[16,15,17,14,13]:[2,3,1,4,5], r);
+    var h=m.homes[o];
+    for (var d=0;d<5;d++) for (var k=0;k<21;k++){
+      var t=(h.a+h.b)/2+((k%2)?-(k+1)/2:k/2)*0.045; if (t<h.a||t>h.b) continue;
+      var p=homePoint(h,t,HOME_IN+[0,-24,24,-36,48][d]); if (spotFree(m,p.x,p.y,r)) return p; }
+    return null;
+  }
+  function addStone(m,o){
     var r=P.STONE_R*(has(m,o,'big')?1.08:1)*(has(m,o,'small')?0.92:1);
-    var p=P.freeSpot(m.wd, rows||(o===0?[16,15,17,14,13]:[2,3,1,4,5]), r+0.5); if (!p) return null;
+    var p=spotNear(m,o,r+0.5); if (!p) return null;
     var s=P.makeStone(m.nextId[o]++, o, p.x, p.y); s.kMass=1; s.kR=1; s.tMass=1; s.tFric=1;
     m.wd.stones.push(s); refreshStones(m); return s;
   }
 
   // ===================== 증강 선택 =====================
-  // 카드마다 등급을 따로 굴림 (사람마다·카드마다 다름) — 시작 / 역전(알 2개 남았을 때)
+  // 카드마다 등급을 따로 굴림 (사람마다·카드마다 다름) — 시작 / 역전(알이 적게 남았을 때)
   var TIER_ODDS = { 1:[0.5,0.85], 2:[0.25,0.7] };   // [실버까지, 골드까지] 누적 확률
   function rollTier(m,r,round){
     if (m.forceTier) return m.forceTier;
@@ -639,36 +750,38 @@ var Rules = (function(){
     return x<w[0]?'silver':x<w[1]?'gold':'prism';
   }
   function startPick(m,round,who){
-    var offers=[[],[]], done=[true,true];
-    who.forEach(function(o){
-      done[o]=false; var r=rngFor(m,round*1000+o*31+5);
+    var n=m.players.length, offers=[], done=fill(n,true), refresh=[], seen=[];
+    for (var i0=0;i0<n;i0++){ offers.push([]); refresh.push([1,1,1]); seen.push([]); }
+    who.forEach(function(pi){
+      done[pi]=false; var r=rngFor(m,round*1000+pi*31+5);
       for (var i=0;i<3;i++){
-        var tier=rollTier(m,r,round), pool=TIERS[tier].filter(function(k){ return !has(m,o,k) && offers[o].indexOf(k)<0; });
-        if (!pool.length) pool=Object.keys(DEFS).filter(function(k){ return !has(m,o,k) && offers[o].indexOf(k)<0; });
-        offers[o].push(pool[Math.floor(r()*pool.length)]);
+        var tier=rollTier(m,r,round), pool=TIERS[tier].filter(function(k){ return !hasP(m,pi,k) && offers[pi].indexOf(k)<0; });
+        if (!pool.length) pool=Object.keys(DEFS).filter(function(k){ return !hasP(m,pi,k) && offers[pi].indexOf(k)<0; });
+        offers[pi].push(pool[Math.floor(r()*pool.length)]);
       }
+      seen[pi]=offers[pi].slice();
     });
     m.augRound=Math.max(m.augRound,round);
-    m.picking={round:round, who:who.slice(), offers:offers, refresh:[[1,1,1],[1,1,1]], done:done, seen:[offers[0].slice(),offers[1].slice()]};
+    m.picking={round:round, who:who.slice(), offers:offers, refresh:refresh, done:done, seen:seen, chosen:fill(n,null)};
   }
-  function refreshCard(m,o,idx){
-    var pk=m.picking; if (!pk || pk.done[o] || !pk.refresh[o][idx]) return 'no';
-    var tier=DEFS[pk.offers[o][idx]].tier;   // 새로고침은 같은 등급 안에서만
-    var pool=TIERS[tier].filter(function(k){ return !has(m,o,k) && pk.offers[o].indexOf(k)<0 && pk.seen[o].indexOf(k)<0; });
-    if (!pool.length) pool=TIERS[tier].filter(function(k){ return !has(m,o,k) && pk.offers[o].indexOf(k)<0; });
+  function refreshCard(m,pi,idx){
+    var pk=m.picking; if (!pk || pk.done[pi] || !pk.refresh[pi][idx]) return 'no';
+    var tier=DEFS[pk.offers[pi][idx]].tier;   // 새로고침은 같은 등급 안에서만
+    var pool=TIERS[tier].filter(function(k){ return !hasP(m,pi,k) && pk.offers[pi].indexOf(k)<0 && pk.seen[pi].indexOf(k)<0; });
+    if (!pool.length) pool=TIERS[tier].filter(function(k){ return !hasP(m,pi,k) && pk.offers[pi].indexOf(k)<0; });
     if (!pool.length) return 'empty';
-    var r=rngFor(m,pk.round*1000+o*31+idx*7+77+pk.seen[o].length);
-    var k=pool[Math.floor(r()*pool.length)]; pk.offers[o][idx]=k; pk.seen[o].push(k); pk.refresh[o][idx]=0; return null;
+    var r=rngFor(m,pk.round*1000+pi*31+idx*7+77+pk.seen[pi].length);
+    var k=pool[Math.floor(r()*pool.length)]; pk.offers[pi][idx]=k; pk.seen[pi].push(k); pk.refresh[pi][idx]=0; return null;
   }
-  function pick(m,o,idx){
-    var pk=m.picking; if (!pk || pk.done[o]) return 'no';
-    var k=pk.offers[o][idx]; if (!k) return 'no';
-    grant(m,o,k); pk.done[o]=true; pk.chosen=pk.chosen||[null,null]; pk.chosen[o]=k;
-    if (pk.done[0]&&pk.done[1]) m.picking=null;
+  function pick(m,pi,idx){
+    var pk=m.picking; if (!pk || pk.done[pi]) return 'no';
+    var k=pk.offers[pi][idx]; if (!k) return 'no';
+    grant(m,pi,k); pk.done[pi]=true; pk.chosen[pi]=k;
+    if (pk.done.every(Boolean)) m.picking=null;
     return null;
   }
-  function grant(m,o,k){
-    var d=DEFS[k]; m.aug[o].list.push({key:k, uses:d.kind==='active'?d.uses:0});
+  function grant(m,pi,k){
+    var d=DEFS[k], o=ownerOf(m,pi); m.aug[pi].list.push({key:k, uses:d.kind==='active'?d.uses:0});
     if (k==='safety') m.wd.saves[o]=(m.wd.saves[o]||0)+1;
     if (k==='guardian') m.wd.saves[o]=(m.wd.saves[o]||0)+2;
     if (k==='reinforce') addStone(m,o);
@@ -676,60 +789,63 @@ var Rules = (function(){
     if (k==='shrink') m.wd.stones.forEach(function(s){ if (s.owner!==o) { s.kR*=0.85; s.kMass*=0.7225; } });
     refreshStones(m);
   }
-  function aiPick(m,o){
-    var pk=m.picking, best=0, bs=-1; if (!pk || pk.done[o]) return 'no';
-    pk.offers[o].forEach(function(k,i){ var sc=AI_RATE[k]||1; if (sc>bs){ bs=sc; best=i; } });
-    return pick(m,o,best);
+  function aiPick(m,pi){
+    var pk=m.picking, best=0, bs=-1; if (!pk || pk.done[pi]) return 'no';
+    pk.offers[pi].forEach(function(k,i){ var sc=AI_RATE[k]||1; if (sc>bs){ bs=sc; best=i; } });
+    return pick(m,pi,best);
   }
 
   // ===================== 증강 사용 =====================
   // args: {id} / {a,b} / {x,y} / {edge,pos} / {dir} / {id,x,y}
-  function canUse(m,o,k){
+  function canUse(m,pi,k){
     if (m.over) return 'over'; if (m.picking) return 'picking'; if (m.pending) return 'moving';
-    if (m.turn!==o) return 'notturn';
-    var a=has(m,o,k); if (!a) return 'none'; if (DEFS[k].kind!=='active') return 'passive'; if (a.uses<=0) return 'used';
+    if (m.turn!==pi) return 'notturn';
+    var a=hasP(m,pi,k); if (!a) return 'none'; if (DEFS[k].kind!=='active') return 'passive'; if (a.uses<=0) return 'used';
     if (SHOT_MODS.indexOf(k)>=0 && m.shotMods[k]) return 'already';
+    if ((k==='timethief'||k==='mirror'||k==='collapse') && nextOpp(m,pi)===null) return 'noopp';
     return null;
   }
-  function homeHalf(o,y){ return o===0 ? y>H/2 : y<H/2; }
-  function useAug(m,o,k,args){
-    var err=canUse(m,o,k); if (err) return err; args=args||{};
-    var wd=m.wd, opp=1-o, s, t;
+  function inHome(m,o,x,y){ return edgeDistOwn(m,o,x,y) < (m.nO===2 ? H/2 : 150); }
+  function useAug(m,pi,k,args){
+    var err=canUse(m,pi,k); if (err) return err; args=args||{};
+    var wd=m.wd, o=ownerOf(m,pi), s, t, op=nextOpp(m,pi);
     switch(k){
       case 'iron': case 'pierce': case 'cannon': case 'bomb': case 'magnet': case 'scope': m.shotMods[k]=1; break;
       case 'curve': if (args.dir!==1 && args.dir!==-1) return 'arg'; m.shotMods.curve=args.dir; break;
       case 'double': m.bonusShots+=1; break;
       case 'triple': m.bonusShots+=2; break;
-      case 'timethief': m.timeThief[opp]=true; break;
-      case 'mirror': m.mirror[opp]=true; break;
-      case 'ice': s=P.findStone(wd,args.id); if (!s||s.out||s.owner!==opp) return 'arg';
-        s.tFric=0.1; m.effects.push({type:'ice', id:s.id, until:m.turnNo+2}); break;
+      case 'timethief': m.timeThief[op]=true; break;
+      case 'mirror': m.mirror[op]=true; break;
+      case 'ice': s=P.findStone(wd,args.id); if (!s||s.out||s.owner===o) return 'arg';
+        s.tFric=0.1; m.effects.push({type:'ice', id:s.id, until:m.turnNo+m.players.length}); break;
       case 'anchor': s=P.findStone(wd,args.id); if (!s||s.out||s.owner!==o) return 'arg';
-        s.tMass=3; m.effects.push({type:'anchor', id:s.id, until:m.turnNo+2}); break;
+        s.tMass=3; m.effects.push({type:'anchor', id:s.id, until:m.turnNo+m.players.length}); break;
       case 'king': s=P.findStone(wd,args.id); if (!s||s.out||s.owner!==o) return 'arg';
         s.kR*=2; s.kMass*=4; break;
       case 'swap': s=P.findStone(wd,args.a); t=P.findStone(wd,args.b);
-        if (!s||!t||s===t||s.out||t.out||s.owner!==opp||t.owner!==opp) return 'arg';
+        if (!s||!t||s===t||s.out||t.out||s.owner===o||t.owner===o) return 'arg';
         var tx=s.x, ty=s.y; s.x=t.x; s.y=t.y; t.x=tx; t.y=ty; break;
       case 'relocate': s=P.findStone(wd,args.id); if (!s||s.out||s.owner!==o) return 'arg';
         if (!validInt(args.x)||!validInt(args.y)) return 'arg';
-        var b=wd.bounds; if (!homeHalf(o,args.y)||args.x<b.x0+s.r||args.x>b.x1-s.r||args.y<b.y0+s.r||args.y>b.y1-s.r) return 'place';
-        for (var i=0;i<wd.stones.length;i++){ var q=wd.stones[i]; if (q===s||q.out) continue; var dx=q.x-args.x, dy=q.y-args.y; if (dx*dx+dy*dy<(q.r+s.r+0.5)*(q.r+s.r+0.5)) return 'place'; }
+        if (!inHome(m,o,args.x,args.y)) return 'place';
+        var sv=s.out; s.out=true; var free=spotFree(m,args.x,args.y,s.r-0.5); s.out=sv; if (!free) return 'place';
         s.x=args.x; s.y=args.y; break;
       case 'wall': var seg=wallSeg(wd,args.edge,args.pos); if (!seg) return 'arg';
-        seg.id=m.turnNo*10+wd.walls.length; seg.until=m.turnNo+2; wd.walls.push(seg); break;
+        seg.id=m.turnNo*10+wd.walls.length; seg.until=m.turnNo+m.players.length; wd.walls.push(seg); break;
       case 'sticky': if (!validInt(args.x)||!validInt(args.y)||args.x<0||args.x>W||args.y<0||args.y>H) return 'arg';
-        wd.zones.push({x:args.x, y:args.y, r:30, k:4, until:m.turnNo+2}); break;
+        wd.zones.push({x:args.x, y:args.y, r:30, k:4, until:m.turnNo+m.players.length}); break;
       case 'tilt': var D=[[0,-1],[1,0],[0,1],[-1,0]][args.dir]; if (!D) return 'arg';
-        wd.field={type:'tilt', dx:D[0], dy:D[1], until:wd.steps+Math.round(3/P.CFG.dt)}; startEffect(m,o); break;
-      case 'vortex': wd.field={type:'vortex', cx:W/2, cy:H/2, until:wd.steps+Math.round(2/P.CFG.dt)}; startEffect(m,o); break;
+        wd.field={type:'tilt', dx:D[0], dy:D[1], until:wd.steps+Math.round(3/P.CFG.dt)}; startEffect(m,pi); break;
+      case 'vortex': wd.field={type:'vortex', cx:W/2, cy:H/2, until:wd.steps+Math.round(2/P.CFG.dt)}; startEffect(m,pi); break;
       case 'shock': var r=rngFor(m,555);
         wd.stones.forEach(function(q){ if (q.out) return; var dx=r()*2-1, dy=r()*2-1, L=Math.sqrt(dx*dx+dy*dy)||1, v=150+r()*150; q.vx+=dx/L*v; q.vy+=dy/L*v; });
-        startEffect(m,o); break;
-      case 'collapse': if (opp===1) wd.bounds.y0+=25; else wd.bounds.y1-=25; startEffect(m,o); break;
+        startEffect(m,pi); break;
+      case 'collapse': var e=m.homes[ownerOf(m,op)].e;
+        if (e===0) wd.bounds.y1-=25; else if (e===1) wd.bounds.y0+=25; else if (e===2) wd.bounds.x0+=25; else wd.bounds.x1-=25;
+        startEffect(m,pi); break;
       default: return 'unknown';
     }
-    has(m,o,k).uses--; m.stats.augUsed[o][k]=(m.stats.augUsed[o][k]||0)+1;
+    hasP(m,pi,k).uses--; m.stats.augUsed[pi][k]=(m.stats.augUsed[pi][k]||0)+1;
     refreshStones(m);
     return null;
   }
@@ -740,7 +856,7 @@ var Rules = (function(){
     if (edge==='left'||edge==='right'){ var yy=Math.max(b.y0+L/2,Math.min(b.y1-L/2,pos)), xx=edge==='left'?b.x0:b.x1; return {x1:xx,y1:yy-L/2,x2:xx,y2:yy+L/2}; }
     return null;
   }
-  function startEffect(m,o){ m.pending={effect:true, before:[alive(m,0),alive(m,1)], shooter:o}; P.kick(m.wd); }
+  function startEffect(m,pi){ m.pending={effect:true, before:counts(m), shooter:pi}; P.kick(m.wd); }
 
   // ===================== 샷 =====================
   function canShoot(m,inp){
@@ -749,66 +865,67 @@ var Rules = (function(){
     if (m.pending) return 'moving';
     var s = inp && P.findStone(m.wd, inp.id);
     if (!s || s.out) return 'stone';
-    if (s.owner !== m.turn) return 'notyours';
+    if (s.owner !== curOwner(m)) return 'notyours';
     return P.validateShot(m.wd, inp);
   }
-  function maxVMul(m,o,mods){
-    var k=1; if (has(m,o,'strong')) k*=1.1; if (mods.cannon) k*=2; if (m.revengeNext[o] && has(m,o,'revenge')) k*=1.25; return k;
+  function maxVMul(m,pi,mods){
+    var k=1; if (hasP(m,pi,'strong')) k*=1.1; if (mods.cannon) k*=2; if (m.revengeNext[pi] && hasP(m,pi,'revenge')) k*=1.25; return k;
   }
   // 샷 수정 효과를 월드에 적용 (실제 샷과 AI 시뮬이 같은 코드 사용)
-  function applyMods(m,wd,inp,mods,o){
+  function applyMods(m,wd,inp,mods,pi){
     var s=P.findStone(wd,inp.id), dx=inp.dx;
-    if (m.mirror[o]) dx=-dx;
+    if (m.mirror[pi]) dx=-dx;
     if (mods.iron){ s.tMass=(s.tMass||1)*2; s.m*=2; }
     if (mods.pierce) s.pierce=1;
     if (mods.bomb) s.bomb=1;
     if (mods.magnet) s.magnetUntil=wd.steps+Math.round(3/P.CFG.dt);
-    var e=P.shoot(wd,{id:inp.id, dx:dx, dy:inp.dy, p:inp.p}, maxVMul(m,o,mods));
+    var e=P.shoot(wd,{id:inp.id, dx:dx, dy:inp.dy, p:inp.p}, maxVMul(m,pi,mods));
     if (mods.curve){ s.w=mods.curve*60; s.curlBoost=12; s.curl=(s.curl||1)*12; }
     return e;
   }
   function shoot(m,inp){
     var err = canShoot(m,inp); if (err) return err;
-    var o=m.turn;
-    m.pending = { before:[alive(m,0),alive(m,1)], shooter:o, p:inp.p, id:inp.id, mods:m.shotMods };
-    applyMods(m,m.wd,inp,m.shotMods,o);
-    m.mirror[o]=false; m.revengeNext[o]=false; m.shotMods={};
-    m.shots++; m.stats.shots[o]++;
-    if (inp.p > m.stats.maxPower[o]) m.stats.maxPower[o] = inp.p;
+    var pi=m.turn;
+    m.pending = { before:counts(m), shooter:pi, p:inp.p, id:inp.id, mods:m.shotMods };
+    applyMods(m,m.wd,inp,m.shotMods,pi);
+    m.mirror[pi]=false; m.revengeNext[pi]=false; m.shotMods={};
+    m.shots++; m.stats.shots[pi]++;
+    if (inp.p > m.stats.maxPower[pi]) m.stats.maxPower[pi] = inp.p;
     return null;
   }
+  function comebackAt(m){ return m.count>=4 ? 2 : 1; }
   // 모든 알이 멈춘 뒤 호출 → 결과 판정
   function settle(m){
     var p = m.pending; if (!p) return null; m.pending = null;
-    var s = p.shooter, o = 1-s, a = [alive(m,0),alive(m,1)];
-    var lostOpp = p.before[o]-a[o], lostMe = p.before[s]-a[s];
-    m.lostTotal[o]+=lostOpp; m.lostTotal[s]+=lostMe;
-    var res = { shooter:s, lostOpp:lostOpp, lostMe:lostMe, extra:false, effect:!!p.effect, events:[] };
-    // 일시 효과 원상복구
+    var pi=p.shooter, so=ownerOf(m,pi), a=counts(m), lostOpp=0, lostMe=p.before[so]-a[so], out=[];
+    for (var o=0;o<m.nO;o++){ var l=p.before[o]-a[o]; m.lostTotal[o]+=l; if (o!==so) lostOpp+=l;
+      if (l>0) for (var q=0;q<m.players.length;q++) if (m.players[q].owner===o && hasP(m,q,'revenge')) m.revengeNext[q]=true;
+      if (!m.eliminated[o] && a[o]===0){ m.eliminated[o]=true; out.push(o); } }
+    var res = { shooter:pi, owner:so, lostOpp:lostOpp, lostMe:lostMe, extra:false, effect:!!p.effect, events:[], eliminated:out };
     m.wd.stones.forEach(function(q){ q.pierce=0; q.bomb=0; q.magnetUntil=-1; if (q.curlBoost){ q.curlBoost=0; } });
     if (p.mods && p.mods.iron){ var sh=P.findStone(m.wd,p.id); if (sh) sh.tMass/=2; }
-    if (!p.effect){ m.stats.knocked[s]+=lostOpp; m.stats.selfOut[s]+=lostMe; }
-    else m.stats.knocked[s]+=lostOpp;
-    if (lostMe>0 && has(m,s,'revenge')) m.revengeNext[s]=true;
-    if (lostOpp>0 && has(m,o,'revenge')) m.revengeNext[o]=true;
-    if (a[s]===0 && a[o]===0){ m.over=true; m.winner=o; m.reason='simul'; }
-    else if (a[o]===0){ m.over=true; m.winner=s; m.reason='wipe'; }
-    else if (a[s]===0){ m.over=true; m.winner=o; m.reason='suicide'; }
-    if (!p.effect && lostOpp>0 && lostMe===0){ m.streak++; if (m.streak>m.stats.bestStreak[s]) m.stats.bestStreak[s]=m.streak; }
+    m.stats.knocked[pi]+=lostOpp; if (!p.effect) m.stats.selfOut[pi]+=lostMe;
+    var left=[]; for (o=0;o<m.nO;o++) if (!m.eliminated[o]) left.push(o);
+    if (left.length===1){ m.over=true; m.winner=left[0]; m.reason = left[0]===so ? 'wipe' : (out.indexOf(so)>=0 ? 'suicide' : 'wipe'); }
+    else if (left.length===0){ // 마지막 알끼리 동시 낙하 → 마지막에 튕긴 쪽 패배
+      var cand=out.filter(function(x){ return x!==so; }); m.over=true; m.winner=cand.length?cand[0]:so; m.reason='simul'; }
+    if (!p.effect && lostOpp>0 && lostMe===0){ m.streak++; if (m.streak>m.stats.bestStreak[pi]) m.stats.bestStreak[pi]=m.streak; }
     if (!m.over){
-      if (lostOpp>=2 && has(m,s,'chainrevive') && !m.usedChain[s] && addStone(m,s)){ m.usedChain[s]=true; res.events.push('chainrevive'); }
-      for (var q=0;q<2;q++) if (!m.unyDone[q] && has(m,q,'unyielding') && alive(m,q)===1){
-        var last=m.wd.stones.filter(function(x){ return x.owner===q && !x.out; })[0]; last.kMass*=3; last.kR*=1.3; m.unyDone[q]=true; res.events.push('unyielding'+q); }
-      if (p.effect){ res.extra=true; }
+      if (lostOpp>=2 && has(m,so,'chainrevive') && !m.usedChain[so] && addStone(m,so)){ m.usedChain[so]=true; res.events.push('chainrevive'); }
+      for (o=0;o<m.nO;o++) if (!m.eliminated[o] && !m.unyDone[o] && has(m,o,'unyielding') && alive(m,o)===1){
+        var last=m.wd.stones.filter(function(x){ return x.owner===o && !x.out; })[0]; last.kMass*=3; last.kR*=1.3; m.unyDone[o]=true; res.events.push('unyielding'+o); }
+      if (m.eliminated[so]) res.extra=false;
+      else if (p.effect) res.extra=true;
       else {
         res.extra = m.chain && lostOpp>0 && lostMe===0;
-        if (!res.extra && m.chain && lostMe>0 && lostOpp>=2 && has(m,s,'insurance')){ res.extra=true; res.events.push('insurance'); }
+        if (!res.extra && m.chain && lostMe>0 && lostOpp>=2 && hasP(m,pi,'insurance')){ res.extra=true; res.events.push('insurance'); }
         if (!res.extra && m.bonusShots>0){ m.bonusShots--; res.extra=true; res.events.push('bonus'); }
       }
-      if (!res.extra){ m.turn = o; m.streak = 0; m.bonusShots=0; m.shotMods={}; m.turnNo++; expire(m); }
-      // 역전 증강: 알이 2개 남은 사람 (각자 한 번씩)
-      var who=[];
-      for (var q2=0;q2<2;q2++) if (m.augOn && !m.comeback[q2] && alive(m,q2)<=2 && m.count>2){ m.comeback[q2]=true; who.push(q2); }
+      if (!res.extra){ m.turn = nextTurn(m); m.streak = 0; m.bonusShots=0; m.shotMods={}; m.turnNo++; expire(m); }
+      // 역전 증강: 알이 적게 남은 색의 플레이어 (각자 한 번씩)
+      var who=[], th=comebackAt(m);
+      for (var q2=0;q2<m.players.length;q2++){ var oq=ownerOf(m,q2);
+        if (m.augOn && !m.comeback[q2] && !m.eliminated[oq] && alive(m,oq)<=th && m.count>th){ m.comeback[q2]=true; who.push(q2); } }
       if (who.length){ startPick(m,2,who); res.events.push('pick2'); }
     }
     refreshStones(m);
@@ -824,16 +941,22 @@ var Rules = (function(){
       var s=P.findStone(wd,e.id); if (s){ if (e.type==='ice') s.tFric=1; if (e.type==='anchor') s.tMass=1; }
       return false; });
   }
+  function resign(m,pi){ // 기권: 그 색 탈락 (2색이면 상대 승리)
+    var o=ownerOf(m,pi); m.wd.stones.forEach(function(s){ if (s.owner===o) s.out=true; }); m.eliminated[o]=true;
+    var left=[]; for (var q=0;q<m.nO;q++) if (!m.eliminated[q]) left.push(q);
+    if (left.length<=1){ m.over=true; m.winner=left[0]; m.reason='resign'; }
+    else if (curOwner(m)===o){ m.pending=null; m.turn=nextTurn(m); m.turnNo++; m.shotMods={}; m.bonusShots=0; expire(m); }
+  }
   // 이번 차례 제한 시간 (시간 도둑 소비)
   function turnTimeFor(m){
-    var t=TURN_TIME+(has(m,m.turn,'timeplus')?10:0);
+    var t=TURN_TIME+(hasP(m,m.turn,'timeplus')?10:0);
     if (m.timeThief[m.turn]){ t=Math.max(5,t-10); m.timeThief[m.turn]=false; }
     return t;
   }
   function shotRng(m,salt){ return P.rng((m.seed ^ Math.imul(m.shots+1+(salt||0), 2654435761))>>>0); }
   // 제한 시간 초과: 약한 랜덤 튕김 (시드 기반 → 멀티에서도 같음)
   function timeoutInput(m){
-    var r = shotRng(m,7777+m.turnNo), own = m.wd.stones.filter(function(s){ return s.owner===m.turn && !s.out; });
+    var r = shotRng(m,7777+m.turnNo), o=curOwner(m), own = m.wd.stones.filter(function(s){ return s.owner===o && !s.out; });
     var s = own[Math.floor(r()*own.length)];
     var dx = Math.round((r()*2-1)*10000), dy = Math.round((r()*2-1)*10000); if (!dx && !dy) dx = 1;
     return { id:s.id, dx:dx, dy:dy, p:150+Math.floor(r()*151) };
@@ -855,21 +978,23 @@ var Rules = (function(){
   };
   var POWERS = [0.4,0.55,0.7,0.85,1.0];
   function edgeDist(wd,s){ var b=wd.bounds; return Math.min(s.x-b.x0, b.x1-s.x, s.y-b.y0, b.y1-s.y); }
-  function evaluate(wd, me, before){
-    var a=[0,0], pen=0;
+  function countsW(wd,n){ var b=fill(n,0); wd.stones.forEach(function(s){ if (!s.out) b[s.owner]++; }); return b; }
+  function evaluate(wd, me, before, team){
+    var n=before.length, a=fill(n,0), pen=0;
     for (var i=0;i<wd.stones.length;i++){ var s=wd.stones[i]; if (s.out) continue; a[s.owner]++;
-      var d=edgeDist(wd,s); if (d<45){ if (s.owner===me) pen+=(45-d)*1.6; else pen-=(45-d)*0.8; } }
-    var o=1-me, lostOpp=before[o]-a[o], lostMe=before[me]-a[me];
+      var d=edgeDist(wd,s); if (d<45){ if (s.owner===me) pen+=(45-d)*1.6; else pen-=(45-d)*0.8/Math.max(1,n-1); } }
+    var lostOpp=0, othersLeft=0; for (var o=0;o<n;o++){ if (o===me) continue; lostOpp+=before[o]-a[o]; if (a[o]>0) othersLeft++;
+      if (before[o]>0 && a[o]===0) lostOpp+=0.5; }   // 탈락시키면 보너스
+    var lostMe=before[me]-a[me];
     var sc = lostOpp*100 - lostMe*130 - pen;
     if (a[me]===0) sc -= 100000;
-    else if (a[o]===0) sc += 100000;
+    else if (othersLeft===0) sc += 100000;
     if (lostOpp>0 && lostMe===0) sc += 25;
     return sc;
   }
-  function counts(wd){ var b=[0,0]; wd.stones.forEach(function(s){ if (!s.out) b[s.owner]++; }); return b; }
   function gauss(r){ var u=Math.max(1e-9,r()), v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
   function search(m, L, n, mods, r){
-    var me=m.turn, wd=m.wd, before=counts(wd), best=null;
+    var pi=m.turn, me=curOwner(m), wd=m.wd, before=countsW(wd,m.nO), best=null;
     var own = wd.stones.filter(function(s){ return s.owner===me && !s.out; });
     var opp = wd.stones.filter(function(s){ return s.owner!==me && !s.out; });
     if (!own.length || !opp.length) return null;
@@ -878,8 +1003,8 @@ var Rules = (function(){
       var ang = Math.atan2(t.y-s.y, t.x-s.x) + L.offsets[Math.floor(r()*L.offsets.length)];
       var pull = POWERS[Math.floor(r()*POWERS.length)];
       var inp = { id:s.id, dx:Math.round(Math.cos(ang)*10000), dy:Math.round(Math.sin(ang)*10000), p:Math.round(pull*1000) };
-      if (m.mirror[me]) inp.dx=-inp.dx;        // 거울: 반전될 걸 알고 미리 뒤집어 둠
-      var sim = P.cloneWorld(wd); applyMods(m,sim,inp,mods,me);
+      if (m.mirror[pi]) inp.dx=-inp.dx;        // 거울: 반전될 걸 알고 미리 뒤집어 둠
+      var sim = P.cloneWorld(wd); applyMods(m,sim,inp,mods,pi);
       for (var k=0; k<240*12 && !P.isSettled(sim); k++) P.step(sim);
       var sc = evaluate(sim, me, before) + r()*0.5;
       if (!best || sc>best.score) best = { inp:inp, ang:Math.atan2(inp.dy,inp.dx), pull:pull, score:sc };
@@ -897,16 +1022,15 @@ var Rules = (function(){
   }
   // 차례 시작 시 AI 증강 사용 계획 → [{key,args}] (효과류는 1개만, 끝나면 다시 계획)
   function aiAugments(m, level){
-    var L=LEVELS[level]||LEVELS.normal, me=m.turn, opp=1-me, wd=m.wd, acts=[], r=rngFor(m,9191);
+    var L=LEVELS[level]||LEVELS.normal, pi=m.turn, me=curOwner(m), wd=m.wd, acts=[], r=rngFor(m,9191);
     if (r()>L.augUse) return acts;
-    function avail(k){ return !canUse(m,me,k); }
+    function avail(k){ return !canUse(m,pi,k); }
     var own=wd.stones.filter(function(s){ return s.owner===me && !s.out; });
-    var oppS=wd.stones.filter(function(s){ return s.owner===opp && !s.out; });
+    var oppS=wd.stones.filter(function(s){ return s.owner!==me && !s.out; });
     if (!own.length||!oppS.length) return acts;
     own.sort(function(a,b){ return edgeDist(wd,a)-edgeDist(wd,b); });
     oppS.sort(function(a,b){ return edgeDist(wd,a)-edgeDist(wd,b); });
-    var before=counts(wd), base=evaluate(wd,me,before);
-    // 판 전체 효과: 미리 돌려 보고 이득이면 사용
+    var before=countsW(wd,m.nO), base=evaluate(wd,me,before);
     var effTry=[];
     if (avail('tilt')) for (var d=0;d<4;d++) effTry.push({key:'tilt', args:{dir:d}});
     if (avail('vortex')) effTry.push({key:'vortex', args:{}});
@@ -914,7 +1038,7 @@ var Rules = (function(){
     if (avail('collapse')) effTry.push({key:'collapse', args:{}});
     var bestE=null;
     effTry.forEach(function(e){
-      var c=cloneMatch(m); if (useAug(c,me,e.key,e.args)) return;
+      var c=cloneMatch(m); if (useAug(c,pi,e.key,e.args)) return;
       settleWorld(c.wd,15); var sc=evaluate(c.wd,me,before)-base;
       if (sc>=90 && (!bestE||sc>bestE.sc)) bestE={key:e.key,args:e.args,sc:sc};
     });
@@ -924,15 +1048,14 @@ var Rules = (function(){
     if (avail('timethief')) acts.push({key:'timethief'});
     if (avail('mirror')) acts.push({key:'mirror'});
     if (avail('king')){ var kk=own.slice().sort(function(a,b){ return edgeDist(wd,b)-edgeDist(wd,a); })[0]; acts.push({key:'king', args:{id:kk.id}}); }
-    if (avail('relocate') && edgeDist(wd,own[0])<30){ var sp=P.freeSpot(wd, me===0?[15,14,16,13]:[3,4,2,5], own[0].r+1);
+    if (avail('relocate') && edgeDist(wd,own[0])<30){ var sp=spotNear(m,me,own[0].r+1);
       if (sp) acts.push({key:'relocate', args:{id:own[0].id, x:sp.x, y:sp.y}}); }
     if (avail('anchor') && edgeDist(wd,own[0])<50) acts.push({key:'anchor', args:{id:own[0].id}});
     if (avail('sticky') && edgeDist(wd,own[0])<50) acts.push({key:'sticky', args:{x:own[0].x, y:own[0].y}});
     if (avail('wall') && edgeDist(wd,own[0])<40){ var s0=own[0], b=wd.bounds, ds={top:s0.y-b.y0, bottom:b.y1-s0.y, left:s0.x-b.x0, right:b.x1-s0.x};
       var edge=Object.keys(ds).sort(function(a,b){ return ds[a]-ds[b]; })[0]; acts.push({key:'wall', args:{edge:edge, pos:(edge==='top'||edge==='bottom')?s0.x:s0.y}}); }
     if (avail('ice') && edgeDist(wd,oppS[0])<60) acts.push({key:'ice', args:{id:oppS[0].id}});
-    if (avail('swap') && oppS.length>=2 && r()<0.4){ var far=oppS[oppS.length-1]; acts.push({key:'swap', args:{a:oppS[0].id, b:far.id}}); }
-    // 샷 강화: 같은 탐색을 강화 켜고 돌려 비교
+    if (avail('swap') && oppS.length>=2 && r()<0.4){ var far=oppS[oppS.length-1]; if (far.id!==oppS[0].id) acts.push({key:'swap', args:{a:oppS[0].id, b:far.id}}); }
     if (L.modCand>0){
       var mods=['cannon','bomb','iron','pierce','magnet'].filter(avail);
       if (mods.length){
@@ -944,21 +1067,19 @@ var Rules = (function(){
     }
     return acts;
   }
-  function cloneMatch(m){
-    var c={}; for (var k in m) c[k]=m[k];
-    c.wd=P.cloneWorld(m.wd); c.aug=[{list:m.aug[0].list.map(function(a){return {key:a.key,uses:a.uses};})},{list:m.aug[1].list.map(function(a){return {key:a.key,uses:a.uses};})}];
-    c.shotMods={}; for (var q in m.shotMods) c.shotMods[q]=m.shotMods[q];
-    c.effects=m.effects.slice(); c.timeThief=m.timeThief.slice(); c.mirror=m.mirror.slice(); c.revengeNext=m.revengeNext.slice();
-    c.stats={ shots:[0,0], knocked:[0,0], selfOut:[0,0], bestStreak:[0,0], maxPower:[0,0], augUsed:[{},{}] };
-    c.lostTotal=m.lostTotal.slice(); c.comeback=m.comeback.slice(); c.usedChain=m.usedChain.slice(); c.unyDone=m.unyDone.slice(); c.nextId=m.nextId.slice();
-    return c;
-  }
+  function cloneMatch(m){ var c=JSON.parse(JSON.stringify(m)); c.wd=P.cloneWorld(m.wd); return c; }
+  // 멀티 동기화용: 경기 상태 직렬화 / 복원
+  function serialize(m){ return JSON.stringify(m); }
+  function deserialize(str){ var c=JSON.parse(str); var wd=P.createWorld(); for (var k in c.wd) wd[k]=c.wd[k]; c.wd=wd; return c; }
+  function matchHash(m){ return P.hashWorld(m.wd)+':'+m.turn+':'+m.turnNo+':'+(m.over?1:0); }
 
-  return { TURN_TIME:TURN_TIME, LEVELS:LEVELS, DEFS:DEFS, TIERS:TIERS, TIER_NAME:TIER_NAME, SHOT_MODS:SHOT_MODS, EFFECTS:EFFECTS,
-           newMatch:newMatch, alive:alive, has:has, canShoot:canShoot, shoot:shoot, settle:settle,
+  return { TURN_TIME:TURN_TIME, LEVELS:LEVELS, DEFS:DEFS, TIERS:TIERS, TIER_NAME:TIER_NAME, SHOT_MODS:SHOT_MODS, EFFECTS:EFFECTS, HOMES:HOMES,
+           newMatch:newMatch, alive:alive, counts:counts, has:has, hasP:hasP, ownerOf:ownerOf, curOwner:curOwner, nextOpp:nextOpp,
+           canShoot:canShoot, shoot:shoot, settle:settle, resign:resign, ffaCount:ffaCount,
            canUse:canUse, useAug:useAug, pick:pick, aiPick:aiPick, refreshCard:refreshCard, grant:grant, startPick:startPick,
-           turnTimeFor:turnTimeFor, timeoutInput:timeoutInput, runShot:runShot, runEffect:runEffect,
-           aiChoose:aiChoose, aiAugments:aiAugments, evaluate:evaluate, maxVMul:maxVMul, wallSeg:wallSeg, refreshStones:refreshStones };
+           turnTimeFor:turnTimeFor, timeoutInput:timeoutInput, runShot:runShot, runEffect:runEffect, cloneMatch:cloneMatch,
+           aiChoose:aiChoose, aiAugments:aiAugments, evaluate:evaluate, maxVMul:maxVMul, wallSeg:wallSeg, refreshStones:refreshStones,
+           serialize:serialize, deserialize:deserialize, matchHash:matchHash, inHome:inHome, comebackAt:comebackAt };
 })();
 </script>
 
@@ -1034,6 +1155,19 @@ var world=P.createWorld(), history=[], turn=0, rand=P.rng(12345);
 var mode='menu', m=null, lastOpts=null, turnTime=0, ai=null, toast=null, resultShown=false, overT=0;
 var aim=null, hover=null, particles=[], falling=[], shake=0, cine=null, simAcc=0, lastT=0, wasMoving=false, shotCount=0;
 var turnNames=['흑','백'];
+var OWN_COL=[['빨강','#e0483e'],['파랑','#3b7fe0'],['초록','#2fa35a'],['노랑','#f2c230'],['보라','#9b5de5'],['주황','#f28a2e']];
+function nOwners(){ return m?m.nO:2; }
+function ownerNameN(o,n){ return (n||2)===2?['흑','백'][o]:OWN_COL[o][0]; }
+function ownerName(o){ if (m&&m.mode==='team') return ['흑팀','백팀'][o]; return ownerNameN(o,nOwners()); }
+function ownerKind(o){ return nOwners()===2?['black','white'][o]:'c'+o; }
+function ownerCss(o,n){ return (n||2)===2?['#1b1b1f','#f4f1ea'][o]:OWN_COL[o][1]; }
+var LV={easy:'쉬움',normal:'보통',hard:'어려움'};
+function playerLabel(pi){ if (!m) return ''; var p=m.players[pi];
+  if (p.type==='ai') return (p.dc&&p.name?p.name+'(AI)':'AI '+LV[p.level]);
+  if (online()) return p.name||('P'+(pi+1));
+  var humans=m.players.filter(function(q){ return q.type==='human'; }).length; return humans>1?'P'+(pi+1):'나'; }
+function playerTag(pi){ return '['+(pi+1)+'] '+ownerName(m.players[pi].owner)+' '+playerLabel(pi); }
+function badgeHtml(pi){ return '<span class="badge sm" style="background:'+ownerCss(m.players[pi].owner,m.nO)+'">'+(pi+1)+'</span>'; }
 
 function w2s(x,y){ return {x:BX+(x-W/2)*S, y:BY+(y-H/2)*S*TILT}; }
 function s2w(x,y){ return {x:(x-BX)/S+W/2, y:(y-BY)/(S*TILT)+H/2}; }
@@ -1090,7 +1224,10 @@ function buildWood(){
 // ---------- 바둑알 스프라이트 ----------
 function buildSprites(){
   sprites.black=makeSprite('black'); sprites.white=makeSprite('white');
+  for (var i=0;i<6;i++) sprites['c'+i]=makeSprite('c'+i);
 }
+function shade(hex,k){ var n=parseInt(hex.slice(1),16), r=n>>16, g2=(n>>8)&255, b=n&255; function f(c){ return Math.max(0,Math.min(255,Math.round(k<0?c*(1+k):c+(255-c)*k))); }
+  return 'rgb('+f(r)+','+f(g2)+','+f(b)+')'; }
 function makeSprite(kind){
   var R=P.STONE_R*S*dpr, size=Math.ceil(R*2+4), c=document.createElement('canvas'); c.width=c.height=size;
   var x=c.getContext('2d'), cx=size/2, cy=size/2;
@@ -1103,6 +1240,13 @@ function makeSprite(kind){
     var hl=x.createRadialGradient(cx-R*0.38,cy-R*0.42,0,cx-R*0.38,cy-R*0.42,R*0.45);
     hl.addColorStop(0,'rgba(255,255,255,0.22)'); hl.addColorStop(1,'rgba(255,255,255,0)');
     x.fillStyle=hl; x.fill();
+  } else if (kind[0]==='c'){
+    var col=OWN_COL[+kind[1]][1];
+    gr=x.createRadialGradient(cx-R*0.35,cy-R*0.4,R*0.05,cx,cy,R);
+    gr.addColorStop(0,'#ffffff'); gr.addColorStop(0.18,col); gr.addColorStop(1,shade(col,-0.45));
+    x.fillStyle=gr; x.fill();
+    var hl3=x.createRadialGradient(cx-R*0.35,cy-R*0.4,0,cx-R*0.35,cy-R*0.4,R*0.45);
+    hl3.addColorStop(0,'rgba(255,255,255,0.45)'); hl3.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=hl3; x.beginPath(); x.arc(cx,cy,R,0,Math.PI*2); x.fill();
   } else {
     gr=x.createRadialGradient(cx-R*0.3,cy-R*0.35,R*0.05,cx,cy,R);
     gr.addColorStop(0,'#ffffff'); gr.addColorStop(0.6,'#f1ede3'); gr.addColorStop(1,'#cfc8b8');
@@ -1127,29 +1271,38 @@ function reset(){ // 연습 판
   document.getElementById('panelTitle').textContent='연습 판';
   updateHud(); renderAug(); document.getElementById('helpPanel').style.display=''; log('연습 판을 놓았습니다.');
 }
-function playerLabel(o){ if (!m) return ''; var p=m.players[o]; return p.type==='ai'?'AI '+({easy:'쉬움',normal:'보통',hard:'어려움'})[p.level]:(m.players[1-o].type==='ai'?'나':(o===0?'P1':'P2')); }
+function modeText(){ return m.mode==='team'?'팀전 2대2':m.mode==='ffa'?'난전 '+m.players.length+'인':'1대1'; }
+// 오프라인 대국: o={mode, n, opp, color, count, chain, aug}
 function startMatch(o){
-  lastOpts=o; var players=[{type:'human'},{type:'human'}];
-  if (o.opp!=='human') players[1-o.color]={type:'ai',level:o.opp};
-  m=Rules.newMatch({count:o.count, chain:o.chain, augments:o.aug!==false, seed:(Date.now()^Math.floor(Math.random()*1e9))>>>0, players:players});
+  netReset(); lastOpts=o; var players=[], mode0=o.mode||'1v1';
+  if (mode0==='1v1'){ players=[{type:'human'},{type:'human'}]; if (o.opp!=='human') players[1-(o.color||0)]={type:'ai',level:o.opp}; }
+  else if (mode0==='team'){ var lv=o.opp==='human'?'normal':o.opp; players=[{type:'ai',level:lv},{type:'ai',level:lv},{type:'ai',level:lv},{type:'ai',level:lv}]; players[o.color||0]={type:'human'}; }
+  else { var n=o.n||4, lv2=o.opp==='human'?'normal':o.opp; for (var i=0;i<n;i++) players.push({type:'ai',level:lv2}); players[0]={type:'human'}; }
+  m=Rules.newMatch({mode:mode0, count:mode0==='ffa'?undefined:o.count, chain:o.chain, augments:o.aug!==false, seed:(o.seed||(Date.now()^Math.floor(Math.random()*1e9)))>>>0, players:players});
   mode='match'; world=m.wd; history=[]; clearFx(); resultShown=false; overT=0;
-  document.getElementById('practiceCtl').style.display='none'; document.getElementById('btnResign').style.display='';
-  document.getElementById('panelTitle').textContent='대국';
-  document.getElementById('log').innerHTML='';
-  log('대국 시작 — 흑 '+playerLabel(0)+' vs 백 '+playerLabel(1)+' · 알 '+o.count+'개');
-  hideOverlay(); targeting=null; splash=null; popups=[]; updateHud(); renderAug(); document.getElementById('helpPanel').style.display='none'; if (!checkPick()) beginTurn();
+  matchUI(); log('대국 시작 — '+modeText()+' · 알 '+m.count+'개');
+  hideOverlay(); updateHud(); renderAug(); if (!checkPick()) beginTurn();
 }
-function isHumanTurn(){ return mode==='match' && m && !m.over && m.players[m.turn].type==='human'; }
+function matchUI(){
+  document.getElementById('practiceCtl').style.display='none'; document.getElementById('btnResign').style.display='';
+  document.getElementById('panelTitle').textContent=online()?'대국 · 방 '+Net.code:'대국';
+  document.getElementById('log').innerHTML=''; targeting=null; splash=null; popups=[];
+  document.getElementById('helpPanel').style.display='none'; document.getElementById('modeLabel').textContent=modeText()+(online()?' · 온라인':'');
+  document.getElementById('tabs').style.display=online()?'':'none'; setTab('log');
+}
+function isMyTurn(){ return mode==='match' && m && !m.over && !m.picking && controls(m.turn); }
+function isHumanTurn(){ return isMyTurn(); }
 function beginTurn(){
-  turnTime=Rules.turnTimeFor(m); targeting=null; updateHud(); renderAug();
-  if (m.players[m.turn].type==='ai') ai={t:0, phase:'think', choice:null};
+  turnTime=Rules.turnTimeFor(m)+(online()?1:0); timeoutSent=false; targeting=null; ai=null; aim=null; updateHud(); renderAug();
+  if (m.players[m.turn].type==='ai' && authority()) ai={t:0, phase:'think', choice:null};
+  else if (window.__autoplay && controls(m.turn)) ai={t:0, phase:'think', choice:null, auto:true};
 }
 function canControl(s){
   if (!s || s.out) return false;
   if (mode==='practice') return document.getElementById('optFree').checked || s.owner===turn;
-  return isHumanTurn() && !m.pending && !ai && s.owner===m.turn;
+  return isMyTurn() && !m.pending && !ai && s.owner===Rules.curOwner(m);
 }
-function moving(){ return !P.isSettled(world); }
+function moving(){ return !P.isSettled(world)||(mode==='match'&&m&&!!m.pending); }
 
 function stoneAt(px,py){
   var wpt=s2w(px,py), best=null, bd=1e9;
@@ -1164,7 +1317,7 @@ function evPos(e){ var r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left
 cv.addEventListener('mousedown',function(e){
   Sfx.init();
   if (e.button===2){ cancelAim(); if (targeting){ targeting=null; renderAug(); } return; }
-  if (e.button===0 && targeting && mode==='match' && isHumanTurn() && !m.pending && !overlayOpen()){ targetClick(evPos(e)); renderAug(); return; }
+  if (e.button===0 && targeting && mode==='match' && isMyTurn() && !m.pending && !overlayOpen()){ targetClick(evPos(e)); renderAug(); return; }
   if (e.button!==0 || moving() || cine || overlayOpen()) return;
   var p=evPos(e), s=stoneAt(p.x,p.y);
   if (!canControl(s)) return;
@@ -1187,7 +1340,7 @@ function updateAim(p){
   if (len<4){ aim.pull=0; aim.rawPrev=null; return; }
   var raw=Math.atan2(-wy,-wx);
   if (aim.ang===null || !shiftDown){ aim.ang=raw; }
-  else { var d=raw-aim.rawPrev; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; aim.ang+=d/((m&&mode==='match'&&Rules.has(m,m.turn,'precise'))?8:4); }
+  else { var d=raw-aim.rawPrev; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; aim.ang+=d/((m&&mode==='match'&&Rules.hasP(m,m.turn,'precise'))?8:4); }
   aim.rawPrev=raw;
   aim.pull=Math.min(1,len/MAXPULL);
 }
@@ -1195,7 +1348,8 @@ function cancelAim(){ if (aim){ aim=null; } }
 function fire(){
   var a=aim; aim=null;
   if (!a || a.ang===null || a.pull<0.04) return;
-  fireInput({id:a.id, dx:Math.round(Math.cos(a.ang)*10000), dy:Math.round(Math.sin(a.ang)*10000), p:Math.max(1,Math.round(a.pull*1000))});
+  var inp={id:a.id, dx:Math.round(Math.cos(a.ang)*10000), dy:Math.round(Math.sin(a.ang)*10000), p:Math.max(1,Math.round(a.pull*1000))};
+  if (mode==='match') act({type:'shot', pi:m.turn, inp:inp}); else fireInput(inp);
 }
 function fireInput(inp){
   var err;
@@ -1205,7 +1359,7 @@ function fireInput(inp){
   shotCount++; wasMoving=true; Sfx.flick(inp.p/1000);
   cine=planFinale(world);
   var o=P.findStone(world,inp.id).owner;
-  log(turnNames[o]+(mode==='match'?' '+playerLabel(o):'')+' 발사 · 힘 '+Math.round(inp.p/10)+'%');
+  log((mode==='match'?playerTag(m.pending?m.pending.shooter:m.turn):turnNames[o])+' 발사 · 힘 '+Math.round(inp.p/10)+'%');
   targeting=null; if (mode==='match') renderAug();
 }
 
@@ -1221,6 +1375,7 @@ function tick(now){
   if (steps>=40) simAcc=0;
   drainEvents();
   if (wasMoving && P.isSettled(world)){ wasMoving=false; endShot(); }
+  pumpQueue();
   updateTurn(dtReal);
   updateCine(dtReal);
   updateFx(dtReal*tsc); updateAugFx(dtReal);
@@ -1230,17 +1385,20 @@ function tick(now){
 function endShot(){
   if (mode==='match'){
     var r=Rules.settle(m); if (!r) return;
-    if (r.lostOpp||r.lostMe) log(turnNames[r.shooter]+': 상대 '+r.lostOpp+'개 · 내 알 '+r.lostMe+'개 떨어짐');
+    netSettled();
+    if (r.lostOpp||r.lostMe) log(playerTag(r.shooter)+': 상대 '+r.lostOpp+'개 · 내 알 '+r.lostMe+'개 떨어짐');
+    r.eliminated.forEach(function(o){ if (!m.over || o!==m.winner) log('💥 '+ownerName(o)+' 탈락!'); });
+    if (r.eliminated.length && !m.over){ toast={text:ownerName(r.eliminated[0])+' 탈락!', t:0}; }
     if (m.over){
-      log(m.reason==='simul'?'동시 낙하 — 마지막에 튕긴 '+turnNames[1-m.winner]+' 패배':turnNames[m.winner]+' 승리!');
-      updateHud(); return;
+      log(m.reason==='simul'?'동시 낙하 — 마지막에 튕긴 쪽 패배, '+ownerName(m.winner)+' 승리':ownerName(m.winner)+' 승리!');
+      updateHud(); renderAug(); return;
     }
     r.events.forEach(function(ev){ var tx={insurance:'보험 발동!', chainrevive:'연쇄 보상: 부활!', bonus:'추가 튕김!', pick2:'역전의 증강!'}[ev];
       if (ev.indexOf('unyielding')===0) tx='불굴!'; if (tx){ log(tx); if (ev!=='pick2') toast={text:tx, t:0}; } });
     renderAug(); updateHud();
     if (m.picking){ checkPick(); return; }
-    if (r.effect){ if (m.players[m.turn].type==='ai') ai={t:0, phase:'think', choice:null, augDone:false}; return; }
-    if (r.extra && r.events.indexOf('bonus')<0){ toast={text:'한 번 더!', t:0}; log(turnNames[m.turn]+' 한 번 더!'); }
+    if (r.effect){ if ((m.players[m.turn].type==='ai' && authority()) || (window.__autoplay && controls(m.turn))) ai={t:0, phase:'think', choice:null, augDone:false, auto:m.players[m.turn].type!=='ai'}; return; }
+    if (r.extra && r.events.indexOf('bonus')<0){ toast={text:'한 번 더!', t:0}; log(playerTag(m.turn)+' 한 번 더!'); }
     beginTurn(); return;
   }
   if (!document.getElementById('optFree').checked) turn=1-turn;
@@ -1260,13 +1418,13 @@ function drainEvents(){
     } else if (e.type==='boom'){
       spawnSparks(e.x,e.y,1); spawnSparks(e.x,e.y,1); shake=Math.max(shake,10); Sfx.boom();
     } else if (e.type==='save'){
-      popups.push({text:'튕겨 돌아옴!', x:e.x, y:e.y, t:0}); Sfx.click(0.8); log(turnNames[e.owner]+' 알이 튕겨 돌아왔습니다 (낙하 방지)');
+      popups.push({text:'튕겨 돌아옴!', x:e.x, y:e.y, t:0}); Sfx.click(0.8); log(ownerName(e.owner)+' 알이 튕겨 돌아왔습니다 (낙하 방지)');
     } else if (e.type==='wall'){
       Sfx.click(Math.min(1,e.j/4000)*0.6);
     } else if (e.type==='out'){
       var s=P.findStone(world,e.id);
-      falling.push({kind:s.owner===0?'black':'white', x:s.x, y:s.y, vx:s.outVx, vy:s.outVy, a:s.a, w:s.w, t:0});
-      Sfx.fall(); log(turnNames[s.owner]+' 알 하나가 떨어졌습니다.'); updateHud();
+      falling.push({kind:ownerKind(s.owner), x:s.x, y:s.y, vx:s.outVx, vy:s.outVy, a:s.a, w:s.w, t:0});
+      Sfx.fall(); log((mode==='match'?ownerName(s.owner):turnNames[s.owner])+' 알 하나가 떨어졌습니다.'); updateHud();
     }
   }
 }
@@ -1282,6 +1440,248 @@ function updateFx(dt){
 }
 
 
+
+// ===================== 멀티플레이 (PeerJS, 방장 권위) =====================
+// 모든 경기 변화는 '행동(action)'으로만 일어난다 → 오프라인은 바로 적용, 방장은 검증 후 적용+방송, 참가자는 방장에게 요청 후 방송받아 적용.
+var Net={ role:null, peer:null, conns:{}, conn:null, code:'', myCid:'', myName:'', lobby:null, seq:0, applied:0, queue:[],
+  hostHashes:{}, myHashes:{}, settleNo:0, mismatches:0, snaps:0, hashChecks:0, lastSeen:{}, hostSeen:0, timers:[], reconnecting:false, closedByHost:false };
+var NET_PREFIX='aug-alkkagi-v1-';
+var urlQ=new URLSearchParams(location.search);
+function peerOpts(){
+  var o={ debug:0, config:{ iceServers:[ {urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun1.l.google.com:19302'},
+    {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'], username:'openrelayproject', credential:'openrelayproject'} ] } };
+  if (urlQ.get('peerhost')){ o.host=urlQ.get('peerhost'); o.port=+(urlQ.get('peerport')||9000); o.path=urlQ.get('peerpath')||'/'; o.secure=false; }
+  return o;
+}
+function myCid(){ var c=null; try{ c=sessionStorage.getItem('alk_cid')||localStorage.getItem('alk_cid'); }catch(e){}
+  if (!c){ c='c'+Math.random().toString(36).slice(2,10); } try{ sessionStorage.setItem('alk_cid',c); }catch(e){} return c; }
+function randCode(){ var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s=''; for (var i=0;i<6;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+function inviteLink(){ var q=new URLSearchParams(); q.set('room',Net.code); ['peerhost','peerport','peerpath'].forEach(function(k){ if (urlQ.get(k)) q.set(k,urlQ.get(k)); });
+  return location.origin+location.pathname+'?'+q.toString(); }
+function online(){ return !!Net.role; }
+function isHost(){ return Net.role==='host'; }
+function authority(){ return !online() || isHost(); }   // AI·시간 초과를 결정하는 쪽
+function controls(pi){ var p=m.players[pi]; if (p.type!=='human') return false; return !online() ? true : p.cid===Net.myCid; }
+function sendTo(conn,msg){ try{ if (conn && conn.open) conn.send(msg); }catch(e){} }
+function broadcast(msg){ for (var k in Net.conns) sendTo(Net.conns[k],msg); }
+function getName(){ var v=(document.getElementById('nameIn').value||'').trim().slice(0,8); if (!v) v='플레이어'; try{ localStorage.setItem('alk_name',v); }catch(e){} return v; }
+
+// ---------- 방장 ----------
+function hostCreate(){
+  netReset(); Net.role='host'; Net.myCid=myCid(); Net.myName=getName(); Net.code=randCode();
+  Net.lobby={ mode:'1v1', n:2, count:5, aug:true, chain:true, ai:'normal', slots:[{cid:Net.myCid, name:Net.myName}, null] };
+  showLobby(); lobbyStatus('방 만드는 중…');
+  var peer=new Peer(NET_PREFIX+Net.code, peerOpts()); Net.peer=peer;
+  peer.on('open',function(){ lobbyStatus('친구에게 초대 링크를 보내세요!'); renderLobby(); });
+  peer.on('error',function(e){ if (e.type==='unavailable-id'){ Net.code=randCode(); peer.destroy(); hostCreate(); return; } lobbyStatus('연결 오류: '+e.type); });
+  peer.on('connection',function(conn){
+    conn.on('data',function(msg){ hostRecv(conn,msg); });
+    conn.on('close',function(){ if (conn._cid){ if (Net.conns[conn._cid]===conn) delete Net.conns[conn._cid]; hostLeft(conn._cid); } });
+  });
+  Net.timers.push(setInterval(hostBeat,1000));
+}
+function lobbySlotsFor(mode,n){ return mode==='1v1'?2:mode==='team'?4:n; }
+function resizeSlots(){ var L=Net.lobby, k=lobbySlotsFor(L.mode,L.n); while (L.slots.length<k) L.slots.push(null);
+  // 넘치는 참가자는 빈자리 없으면 관전 대기
+  while (L.slots.length>k){ var x=L.slots.pop(); if (x){ var j=L.slots.indexOf(null); if (j>=0) L.slots[j]=x; } } }
+function hostRecv(conn,msg){
+  if (!msg||typeof msg!=='object') return;
+  if (conn._cid) Net.lastSeen[conn._cid]=performance.now();
+  switch(msg.t){
+    case 'hello':
+      var cid=String(msg.cid||'').slice(0,20), name=String(msg.name||'플레이어').slice(0,8); conn._cid=cid; Net.conns[cid]=conn; Net.lastSeen[cid]=performance.now();
+      if (mode==='match' && m && Net.started){ // 경기 중 재접속
+        var mine=m.players.map(function(p,i){ return p.cid===cid?i:-1; }).filter(function(i){ return i>=0; });
+        if (!mine.length){ sendTo(conn,{t:'full'}); return; }
+        sendTo(conn,{t:'welcome', cid:cid, lobby:Net.lobby}); sendSnap(conn);
+        mine.forEach(function(pi){ if (m.players[pi].dc) act({type:'ctrl', pi:pi, ai:false}); });
+        chatSys(name+' 님이 다시 들어왔어요'); return;
+      }
+      var L=Net.lobby, at=-1; L.slots.forEach(function(s,i){ if (s&&s.cid===cid) at=i; });
+      if (at<0){ at=L.slots.indexOf(null); if (at<0){ sendTo(conn,{t:'full'}); return; } L.slots[at]={cid:cid,name:name}; }
+      sendTo(conn,{t:'welcome', cid:cid, lobby:L}); pushLobby(); chatSys(name+' 님이 들어왔어요'); break;
+    case 'req': if (Net.started) hostHandle(conn._cid,msg.a); break;
+    case 'chat': var who=senderInfo(conn._cid); var c={t:'chat', name:who.name, badge:who.badge, text:String(msg.text||'').slice(0,80)}; broadcast(c); chatShow(c); break;
+    case 'need': Net.needSnap=Net.needSnap||{}; Net.needSnap[conn._cid]=true; break;
+    case 'ping': sendTo(conn,{t:'pong'}); break;
+  }
+}
+function senderInfo(cid){ var L=Net.lobby, i=-1; L.slots.forEach(function(s,k){ if (s&&s.cid===cid) i=k; }); return {name:i>=0?L.slots[i].name:'?', badge:i+1}; }
+function hostLeft(cid){
+  if (!Net.started){ var L=Net.lobby; L.slots.forEach(function(s,i){ if (s&&s.cid===cid){ chatSys(s.name+' 님이 나갔어요'); L.slots[i]=null; } }); pushLobby(); }
+}
+function hostBeat(){
+  broadcast({t:'ping'});
+  if (!Net.started || !m) return;
+  var now=performance.now();
+  m.players.forEach(function(p,pi){ if (p.cid && p.cid!==Net.myCid && !p.dc && p.type==='human'){
+    var seen=Net.lastSeen[p.cid]||0; if (now-seen>9000){ act({type:'ctrl', pi:pi, ai:true}); chatSys((p.name||'P'+(pi+1))+' 연결 끊김 — AI가 대신해요'); } } });
+  if (Net.needSnap && !m.pending){ for (var k in Net.needSnap) sendSnap(Net.conns[k]); Net.needSnap=null; }
+}
+function sendSnap(conn){ if (!conn) return; if (m.pending){ Net.needSnap=Net.needSnap||{}; Net.needSnap[conn._cid]=true; return; }
+  Net.snaps++; sendTo(conn,{t:'snap', seq:Net.seq, n:Net.settleNo, state:Rules.serialize(m)}); }
+function pushLobby(){ broadcast({t:'lobby', lobby:Net.lobby}); renderLobby(); }
+function hostStart(){
+  var L=Net.lobby, players=L.slots.map(function(s,i){ return s ? {type:'human', cid:s.cid, name:s.name} : {type:'ai', level:L.ai, name:''}; });
+  var cfg={ mode:L.mode, count:L.mode==='ffa'?Rules.ffaCount(players.length):L.count, chain:L.chain, augments:L.aug, seed:(Date.now()^Math.floor(Math.random()*1e9))>>>0, players:players };
+  Net.started=true; Net.seq=0; Net.settleNo=0;
+  broadcast({t:'start', cfg:cfg}); beginNetMatch(cfg);
+}
+// 방장: 참가자 요청 검증
+function hostHandle(cid,a){
+  if (!a || !m || typeof a.pi!=='number' || !m.players[a.pi] || m.players[a.pi].cid!==cid || m.players[a.pi].type!=='human') return;
+  if (!validAction(a)) return;
+  act(a);
+}
+function validAction(a){
+  if (a.type==='shot') return m.turn===a.pi && !Rules.canShoot(m,a.inp);
+  if (a.type==='aug') return !Rules.canUse(m,a.pi,a.key) && Rules.DEFS[a.key];
+  if (a.type==='pick') return m.picking && !m.picking.done[a.pi] && a.idx>=0 && a.idx<3;
+  if (a.type==='refresh') return m.picking && !m.picking.done[a.pi] && m.picking.refresh[a.pi][a.idx];
+  if (a.type==='resign') return !m.over && !m.pending;
+  return false;
+}
+
+// ---------- 참가자 ----------
+function clientJoin(code){
+  netReset(); Net.role='client'; Net.myCid=myCid(); Net.myName=getName(); Net.code=code.toUpperCase();
+  showLobby(); lobbyStatus('방에 들어가는 중…');
+  var peer=new Peer(peerOpts()); Net.peer=peer;
+  peer.on('open',function(){ connectHost(); });
+  peer.on('error',function(e){ if (e.type==='peer-unavailable'){ if (Net.reconnecting) return; lobbyStatus('방을 찾을 수 없어요 (코드 확인)'); } else lobbyStatus('연결 오류: '+e.type); });
+  Net.timers.push(setInterval(clientBeat,2000));
+}
+function connectHost(){
+  var conn=Net.peer.connect(NET_PREFIX+Net.code,{reliable:true}); Net.conn=conn;
+  conn.on('open',function(){ Net.reconnecting=false; Net.hostSeen=performance.now(); sendTo(conn,{t:'hello', cid:Net.myCid, name:Net.myName}); });
+  conn.on('data',function(msg){ Net.hostSeen=performance.now(); clientRecv(msg); });
+  conn.on('close',function(){ if (Net.role!=='client' || Net.closedByHost) return; Net.reconnecting=true; chatSys('방장과 연결이 끊겼어요 — 다시 연결 중…');
+    setTimeout(function(){ if (Net.role==='client' && Net.reconnecting && Net.peer && !Net.peer.destroyed) connectHost(); },1500); });
+}
+function clientBeat(){
+  if (Net.conn && Net.conn.open) sendTo(Net.conn,{t:'ping'});
+  if (Net.hostSeen && performance.now()-Net.hostSeen>9000 && !Net.reconnecting){ Net.reconnecting=true; if (Net.peer && !Net.peer.destroyed) connectHost(); }
+  if (Net.hostSeen && performance.now()-Net.hostSeen>30000){ alertBack('방장과 연결이 끊겼어요.'); }
+}
+function clientRecv(msg){
+  if (!msg||typeof msg!=='object') return;
+  switch(msg.t){
+    case 'welcome': Net.lobby=msg.lobby; renderLobby(); lobbyStatus('방장이 시작하길 기다리는 중…'); break;
+    case 'lobby': Net.lobby=msg.lobby; renderLobby(); break;
+    case 'full': alertBack('방이 꽉 찼어요.'); break;
+    case 'start': Net.started=true; Net.applied=0; Net.queue=[]; beginNetMatch(msg.cfg); break;
+    case 'act': Net.queue.push(msg); break;
+    case 'hash': Net.hostHashes[msg.n]=msg.h; checkHash(msg.n); break;
+    case 'snap': applySnap(msg); break;
+    case 'chat': chatShow(msg); break;
+    case 'sys': chatShow({sys:true, text:msg.text}); break;
+    case 'bye': Net.closedByHost=true; alertBack('방장이 방을 닫았어요.'); break;
+  }
+}
+function applySnap(msg){
+  m=Rules.deserialize(msg.state); world=m.wd; Net.applied=msg.seq; Net.settleNo=msg.n; Net.started=true;
+  if (mode!=='match'){ mode='match'; matchUI(); resultShown=false; overT=0; log('대국에 다시 들어왔어요 (방 '+Net.code+')'); }
+  Net.queue=Net.queue.filter(function(q){ return q.seq>msg.seq; }); Net.snaps++;
+  aim=null; ai=null; cine=null; falling=[]; wasMoving=!P.isSettled(world)&&!!m.pending; turnTime=Rules.TURN_TIME;
+  updateHud(); renderAug(); if (m.picking) checkPick(); else if (!m.over) hideOverlay();
+}
+function checkHash(n){ var h=Net.hostHashes[n], mine=Net.myHashes[n]; if (h===undefined||mine===undefined) return;
+  Net.hashChecks++; if (h!==mine){ Net.mismatches++; sendTo(Net.conn,{t:'need'}); log('⚠ 동기화 어긋남 → 방장 상태로 보정'); } }
+// 참가자: 큐에 쌓인 행동을 순서대로 (이전 샷이 끝난 뒤) 적용
+function pumpQueue(){
+  if (Net.role!=='client' || !m) return;
+  Net.queue.sort(function(a,b){ return a.seq-b.seq; });
+  while (Net.queue.length && !m.pending && !wasMoving){
+    var q=Net.queue[0]; if (q.seq<=Net.applied){ Net.queue.shift(); continue; }
+    if (q.seq!==Net.applied+1) break;
+    Net.queue.shift(); Net.applied=q.seq; applyAction(q.a);
+  }
+}
+function netReset(){
+  Net.timers.forEach(function(t){ clearInterval(t); }); Net.timers=[];
+  if (Net.role==='host') broadcast({t:'bye'});
+  try{ if (Net.peer) Net.peer.destroy(); }catch(e){}
+  Net.role=null; Net.peer=null; Net.conns={}; Net.conn=null; Net.started=false; Net.queue=[]; Net.seq=0; Net.applied=0;
+  Net.hostHashes={}; Net.myHashes={}; Net.hashLog=[]; Net.settleNo=0; Net.lastSeen={}; Net.hostSeen=0; Net.reconnecting=false; Net.closedByHost=false; Net.needSnap=null;
+}
+function alertBack(text){ netReset(); showMenu(); document.getElementById('menuMsg').textContent=text; }
+
+// ---------- 행동 파이프라인 ----------
+function act(a){
+  if (!m) return;
+  if (Net.role==='client'){ sendTo(Net.conn,{t:'req', a:a}); return; }
+  if (Net.role==='host'){ Net.seq++; broadcast({t:'act', seq:Net.seq, a:a}); }
+  applyAction(a);
+}
+function applyAction(a){
+  switch(a.type){
+    case 'shot': if (m.turn!==a.pi) return; fireInput(a.inp); break;
+    case 'timeout': if (m.turn!==a.pi || m.pending) return; log(ownerName(Rules.curOwner(m))+' 시간 초과 — 약하게 랜덤 튕김'); fireInput(Rules.timeoutInput(m)); break;
+    case 'aug': doAugApply(a.pi,a.key,a.args||{}); break;
+    case 'pick': pickApply(a.pi,a.idx); break;
+    case 'refresh': if (!Rules.refreshCard(m,a.pi,a.idx) && pickWho===a.pi) showPick(a.pi); break;
+    case 'resign': Rules.resign(m,a.pi); log(playerTag(a.pi)+' 기권'); ai=null; aim=null; updateHud(); renderAug();
+      if (!m.over && !m.pending) beginTurn(); break;
+    case 'ctrl': var p=m.players[a.pi]; if (a.ai){ p.type='ai'; p.level=p.level||'normal'; p.dc=true; } else { p.type='human'; p.dc=false; }
+      if (m.turn===a.pi && !m.pending){ ai=null; aim=null; beginTurn(); } updateHud(); renderAug(); break;
+  }
+}
+// 경기 끝나 정착할 때마다 해시 기록 (방장은 방송)
+function netSettled(){
+  if (!online()) return; Net.settleNo++; var h=Rules.matchHash(m); (Net.hashLog=Net.hashLog||[])[Net.settleNo]=h;
+  if (isHost()) broadcast({t:'hash', n:Net.settleNo, h:h});
+  else { Net.myHashes[Net.settleNo]=h; checkHash(Net.settleNo); }
+}
+function beginNetMatch(cfg){
+  lastOpts=null; mode='match';
+  m=Rules.newMatch(cfg); world=m.wd; history=[]; clearFx(); resultShown=false; overT=0;
+  matchUI(); log('대국 시작 — '+modeText()+' · 방 '+Net.code);
+  hideOverlay(); updateHud(); renderAug(); if (!checkPick()) beginTurn();
+}
+
+// ---------- 로비 화면 ----------
+function showLobby(){ ['menuBox','resultBox','pickBox','waitBox'].forEach(function(id){ document.getElementById(id).style.display='none'; });
+  document.getElementById('lobbyBox').style.display=''; document.getElementById('overlay').classList.remove('hide'); mode='lobby'; renderLobby(); }
+function lobbyStatus(t){ document.getElementById('lobbyStatus').textContent=t; }
+var MODE_NAME={'1v1':'1대1', team:'팀전 2대2', ffa:'난전'};
+function renderLobby(){
+  var L=Net.lobby; if (!L) return; var host=isHost();
+  document.getElementById('lobbyCode').textContent=Net.code;
+  document.getElementById('lobbyLink').value=inviteLink();
+  document.getElementById('lobbyHostOpts').style.display=host?'':'none';
+  document.getElementById('btnLobbyStart').style.display=host?'':'none';
+  ['lmode','ln','lcount','laug','lchain','lai'].forEach(function(k){ var seg=document.querySelector('.seg[data-k="'+k+'"]'); if (!seg) return;
+    var v={lmode:L.mode, ln:String(L.n), lcount:String(L.count), laug:L.aug?'1':'0', lchain:L.chain?'1':'0', lai:L.ai}[k];
+    seg.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); }); });
+  document.getElementById('lnRow').style.display=L.mode==='ffa'?'':'none';
+  document.getElementById('lcountRow').style.display=L.mode==='ffa'?'none':'';
+  var html='', nO=L.mode==='ffa'?L.slots.length:2;
+  L.slots.forEach(function(s,i){ var o=L.mode==='ffa'?i:(L.mode==='team'?i%2:i), col=ownerCss(o,nO);
+    html+='<div class="slot"><span class="badge" style="background:'+col+'">'+(i+1)+'</span><span class="sname">'+(s?esc(s.name)+(s.cid===Net.myCid?' (나)':'')+(i===0?' 👑':''):'<i>빈자리 → AI</i>')+'</span>'+
+      '<span class="steam">'+(L.mode==='team'?(o?'백팀':'흑팀'):ownerNameN(o,nO))+'</span></div>'; });
+  document.getElementById('lobbySlots').innerHTML=html;
+  document.getElementById('lobbyTitle').textContent=MODE_NAME[L.mode]+(L.mode==='ffa'?' '+L.n+'인':'');
+}
+function esc(t){ return String(t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+// ---------- 채팅 ----------
+function chatShow(c){
+  var d=document.createElement('div');
+  if (c.sys) { d.className='sys'; d.textContent=c.text; }
+  else { var col=ownerCss(m?ownerOfBadge(c.badge):0, m?m.nO:2); d.innerHTML='<span class="badge sm" style="background:'+col+'">'+c.badge+'</span><b>'+esc(c.name)+'</b> '+esc(c.text); }
+  ['chatLog','lobbyChat'].forEach(function(id){ var L=document.getElementById(id); L.appendChild(d.cloneNode(true)); while (L.children.length>80) L.firstChild.remove(); L.scrollTop=L.scrollHeight; });
+  if (curTab!=='chat') document.getElementById('chatDot').style.display='inline-block';
+}
+function ownerOfBadge(b){ return (m && m.players[b-1]) ? m.players[b-1].owner : 0; }
+function chatSys(text){ if (isHost()) broadcast({t:'sys', text:text}); chatShow({sys:true, text:text}); }
+function sendChat(inputId){ var el=document.getElementById(inputId), t=(el.value||'').trim(); if (!t) return; el.value='';
+  if (!online()){ chatShow({name:'나', badge:1, text:t}); return; }
+  if (isHost()){ var c={t:'chat', name:Net.myName, badge:1, text:t.slice(0,80)}; broadcast(c); chatShow(c); }
+  else sendTo(Net.conn,{t:'chat', text:t}); }
+var curTab='log';
+function setTab(t){ curTab=t; document.getElementById('log').style.display=t==='log'?'':'none'; document.getElementById('chatWrap').style.display=t==='chat'?'flex':'none';
+  document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.tab===t); }); if (t==='chat') document.getElementById('chatDot').style.display='none'; }
+
 // ---------- 증강 UI ----------
 var TIER_COL={silver:['#eef1f6','#9aa6b8'], gold:['#fff1b8','#e0a526'], prism:['#e8d9ff','#59c9ff']};
 var TIER_ICON={silver:'🥈', gold:'🥇', prism:'💎'};
@@ -1291,15 +1691,16 @@ var TARGET_TEXT={own:'대상: 내 알을 클릭', opp:'대상: 상대 알을 클
 function kindTag(d,a){ return d.kind==='active'?'액티브 '+a.uses+'회':d.kind==='passive'?'패시브':'즉시'; }
 function renderAug(){
   var panel=document.getElementById('augPanel');
-  if (mode!=='match'||!m||!m.augOn && !m.aug[0].list.length && !m.aug[1].list.length){ panel.style.display='none'; return; }
+  if (mode!=='match'||!m||(!m.augOn && m.aug.every(function(x){ return !x.list.length; }))){ panel.style.display='none'; return; }
   panel.style.display='';
   var html='';
-  for (var o=0;o<2;o++){
-    html+='<div class="augWho"><span class="stoneIcon '+(o?'white':'black')+'" style="width:18px;height:18px;border-width:2px"></span> '+turnNames[o]+' '+playerLabel(o)+'</div>';
+  for (var o=0;o<m.players.length;o++){
+    var turnMark=(m.turn===o&&!m.over)?' ▶':'', elim=m.eliminated[m.players[o].owner];
+    html+='<div class="augWho'+(elim?' elim':'')+'">'+badgeHtml(o)+' '+ownerName(m.players[o].owner)+' '+playerLabel(o)+turnMark+(m.players[o].dc?' 📡':'')+'</div>';
     if (!m.aug[o].list.length) html+='<div class="augNone">아직 없음</div>';
     m.aug[o].list.forEach(function(a){
-      var d=Rules.DEFS[a.key], c=TIER_COL[d.tier], mine=isHumanTurn()&&m.turn===o, usable=mine&&d.kind==='active'&&!Rules.canUse(m,o,a.key);
-      var on=(targeting&&targeting.key===a.key)||(m.turn===o&&m.shotMods[a.key]);
+      var d=Rules.DEFS[a.key], c=TIER_COL[d.tier], mine=isMyTurn()&&m.turn===o&&!ai, usable=mine&&d.kind==='active'&&!Rules.canUse(m,o,a.key);
+      var on=(targeting&&targeting.key===a.key&&m.turn===o)||(m.turn===o&&m.shotMods[a.key]);
       html+='<div class="aug'+(usable?' act':'')+(d.kind==='active'&&a.uses<=0?' used':'')+(on?' on':'')+'" data-k="'+a.key+'" title="'+d.desc+'" style="background:linear-gradient(90deg,'+c[0]+','+c[0]+' 70%,'+c[1]+')">'+
         '<span class="ai">'+TIER_ICON[d.tier]+'</span><span class="an">'+d.name+'<small>'+d.desc+'</small></span><span class="at">'+kindTag(d,a)+'</span></div>';
     });
@@ -1308,7 +1709,7 @@ function renderAug(){
   var extra=[]; if (mods.length) extra.push('이번 샷: '+mods.join(' · '));
   if (m.bonusShots>0) extra.push('남은 추가 튕김 '+m.bonusShots+'번');
   if (m.mirror[m.turn]) extra.push('🪞 거울 저주: 좌우 반전!');
-  if (m.revengeNext[m.turn] && Rules.has(m,m.turn,'revenge')) extra.push('🔥 복수: 최대 힘 +25%');
+  if (m.revengeNext[m.turn] && Rules.hasP(m,m.turn,'revenge')) extra.push('🔥 복수: 최대 힘 +25%');
   var hint=extra.join('<br>');
   if (targeting){ hint='<b>'+Rules.DEFS[targeting.key].name+'</b> — '+TARGET_TEXT[targeting.type]+' (Esc 취소)';
     if (targeting.type==='dir4') hint+='<div class="btns" style="margin-top:6px"><button class="btn mini" data-dir="0">↑</button><button class="btn mini" data-dir="3">←</button><button class="btn mini" data-dir="2">↓</button><button class="btn mini" data-dir="1">→</button></div>';
@@ -1326,22 +1727,27 @@ document.getElementById('augList').addEventListener('click',function(e){
   aim=null;
   if (!d.target) doAug(k,{}); else { targeting={key:k, type:d.target, picks:[]}; renderAug(); }
 });
-function doAug(k,args){
-  var o=m.turn, err=Rules.useAug(m,o,k,args||{}); targeting=null;
+function doAug(k,args){ // UI에서: 미리 검사 후 행동으로 보냄
+  var pi=m.turn, c=Rules.cloneMatch(m), err=Rules.useAug(c,pi,k,args||{});
+  if (err){ log('증강 사용 불가 ('+err+')'); renderAug(); return false; }
+  targeting=null; act({type:'aug', pi:pi, key:k, args:args||{}}); return true;
+}
+function doAugApply(pi,k,args){
+  var err=Rules.useAug(m,pi,k,args||{}); targeting=null;
   if (err){ log('증강 사용 불가 ('+err+')'); renderAug(); return false; }
   var d=Rules.DEFS[k]; showSplash(TIER_ICON[d.tier]+' '+d.name+'!', d.tier); Sfx.aug(d.tier);
-  log(turnNames[o]+' '+playerLabel(o)+' — '+d.name+' 사용');
+  log(playerTag(pi)+' — '+d.name+' 사용');
   if (m.pending && m.pending.effect){ wasMoving=true; cine=planFinale(world); if (k==='shock'||k==='collapse') shake=Math.max(shake,k==='shock'?10:6); }
   renderAug(); updateHud(); return true;
 }
 function showSplash(text,tier){ splash={text:text, tier:tier, t:0}; }
 function targetClick(p){
-  var t=targeting, wpt=s2w(p.x,p.y), s=stoneAt(p.x,p.y), opp=1-m.turn;
-  if (t.type==='own'){ if (s&&s.owner===m.turn) doAug(t.key,{id:s.id}); return; }
-  if (t.type==='opp'){ if (s&&s.owner===opp) doAug(t.key,{id:s.id}); return; }
-  if (t.type==='opp2'){ if (s&&s.owner===opp&&t.picks.indexOf(s.id)<0){ t.picks.push(s.id); if (t.picks.length===2) doAug(t.key,{a:t.picks[0],b:t.picks[1]}); } return; }
+  var t=targeting, wpt=s2w(p.x,p.y), s=stoneAt(p.x,p.y), me=Rules.curOwner(m);
+  if (t.type==='own'){ if (s&&s.owner===me) doAug(t.key,{id:s.id}); return; }
+  if (t.type==='opp'){ if (s&&s.owner!==me) doAug(t.key,{id:s.id}); return; }
+  if (t.type==='opp2'){ if (s&&s.owner!==me&&t.picks.indexOf(s.id)<0){ t.picks.push(s.id); if (t.picks.length===2) doAug(t.key,{a:t.picks[0],b:t.picks[1]}); } return; }
   if (t.type==='point'){ if (wpt.x>=0&&wpt.x<=W&&wpt.y>=0&&wpt.y<=H) doAug(t.key,{x:Math.round(wpt.x),y:Math.round(wpt.y)}); return; }
-  if (t.type==='ownmove'){ if (!t.picks.length){ if (s&&s.owner===m.turn) t.picks.push(s.id); return; }
+  if (t.type==='ownmove'){ if (!t.picks.length){ if (s&&s.owner===me) t.picks.push(s.id); return; }
     if (!doAug(t.key,{id:t.picks[0],x:Math.round(wpt.x),y:Math.round(wpt.y)})) { targeting={key:t.key,type:t.type,picks:[t.picks[0]]}; renderAug(); log('그 자리엔 놓을 수 없어요 (내 진영·빈자리만)'); } return; }
   if (t.type==='edge'){ var e=nearestEdge(wpt); doAug(t.key,{edge:e.edge,pos:Math.round(e.pos)}); return; }
 }
@@ -1350,34 +1756,49 @@ function nearestEdge(wpt){ var b=world.bounds, ds={top:Math.abs(wpt.y-b.y0), bot
 
 // ---------- 증강 선택 화면 ----------
 var pickWho=-1;
+var inCheck=false;
 function checkPick(){
   if (!m.picking) return false;
-  for (var o=0;o<2;o++) if (!m.picking.done[o] && m.players[o].type==='ai'){ var pk=m.picking; Rules.aiPick(m,o); log(turnNames[o]+' '+playerLabel(o)+' — '+Rules.DEFS[(pk.chosen||[])[o]].name+' 획득'); }
+  if (authority()){ inCheck=true;
+    for (var o=0;o<m.players.length && m.picking;o++) if (!m.picking.done[o] && (m.players[o].type==='ai' || (window.__autoplay && controls(o)))){
+      var pk=m.picking, best=0, bs=-1; pk.offers[o].forEach(function(k,i){ var sc=AI_RATE_UI(k); if (sc>bs){ bs=sc; best=i; } }); act({type:'pick', pi:o, idx:best}); }
+    inCheck=false; }
   if (!m.picking){ afterPick(); return true; }
-  for (o=0;o<2;o++) if (!m.picking.done[o]){ showPick(o); return true; }
-  return true;
+  for (o=0;o<m.players.length;o++) if (!m.picking.done[o] && controls(o) && !(window.__autoplay)){ showPick(o); return true; }
+  if (window.__autoplay && !authority()){ for (o=0;o<m.players.length;o++) if (!m.picking.done[o] && controls(o)) act({type:'pick', pi:o, idx:0}); }
+  showWait(); return true;
+}
+function AI_RATE_UI(k){ var t={silver:1,gold:2,prism:3}[Rules.DEFS[k].tier]; return t; }
+function showWait(){ var pk=m.picking; if (!pk) return; var who=[]; pk.who.forEach(function(pi){ if (!pk.done[pi]) who.push(badgeHtml(pi)+playerLabel(pi)); });
+  document.getElementById('waitText').innerHTML='다른 사람이 증강을 고르는 중… '+who.join(' ');
+  ['menuBox','resultBox','pickBox','lobbyBox'].forEach(function(id){ document.getElementById(id).style.display='none'; });
+  document.getElementById('waitBox').style.display=''; document.getElementById('overlay').classList.remove('hide'); }
+function pickApply(pi,idx){
+  if (!m.picking || m.picking.done[pi]) return; var k=m.picking.offers[pi][idx]; Rules.pick(m,pi,idx);
+  log(playerTag(pi)+' — '+Rules.DEFS[k].name+' 획득'); if (controls(pi)) Sfx.aug(Rules.DEFS[k].tier);
+  if (pickWho===pi){ pickWho=-1; document.getElementById('pickBox').style.display='none'; }
+  renderAug();
+  if (!m.picking){ afterPick(); return; }
+  if (!inCheck) checkPick();
 }
 function showPick(o){
   pickWho=o; var pk=m.picking;
-  document.getElementById('pickTitle').innerHTML=(pk.round===1?'✨ 증강 선택':'🔥 역전의 증강')+' <small>'+(pk.round===1?'시작':'알 2개 남음')+' · '+turnNames[o]+' '+playerLabel(o)+' · 카드마다 등급은 운!</small>';
+  document.getElementById('pickTitle').innerHTML=(pk.round===1?'✨ 증강 선택':'🔥 역전의 증강')+' <small>'+(pk.round===1?'시작':'알 '+Rules.comebackAt(m)+'개 남음')+' · '+badgeHtml(o)+' '+ownerName(m.players[o].owner)+' '+playerLabel(o)+' · 카드마다 등급은 운!</small>';
   var html=''; pk.offers[o].forEach(function(k,i){ var d=Rules.DEFS[k], c=TIER_COL[d.tier];
     html+='<div class="card" data-i="'+i+'" style="background:linear-gradient(160deg,'+c[0]+' 55%,'+c[1]+')"><div class="ci">'+TIER_ICON[d.tier]+'</div><div class="cn">'+d.name+'</div>'+
       '<div class="ct">'+Rules.TIER_NAME[d.tier]+'</div><div class="ck">'+(d.kind==='active'?'액티브 '+d.uses+'회':d.kind==='passive'?'패시브':'즉시')+'</div><div class="cd">'+d.desc+'</div>'+
       '<button class="rf" data-r="'+i+'"'+(pk.refresh[o][i]?'':' disabled')+'>↻ 새로고침'+(pk.refresh[o][i]?'':' (사용함)')+'</button></div>'; });
   document.getElementById('cards').innerHTML=html;
-  ['menuBox','resultBox'].forEach(function(id){ document.getElementById(id).style.display='none'; });
+  ['menuBox','resultBox','waitBox','lobbyBox'].forEach(function(id){ document.getElementById(id).style.display='none'; });
   document.getElementById('pickBox').style.display=''; document.getElementById('overlay').classList.remove('hide');
 }
 document.getElementById('cards').addEventListener('click',function(e){
   if (pickWho<0||!m||!m.picking) return; Sfx.init();
-  var r=e.target.closest('.rf'); if (r){ e.stopPropagation(); if (!Rules.refreshCard(m,pickWho,+r.dataset.r)){ Sfx.click(0.3); showPick(pickWho); } return; }
+  var r=e.target.closest('.rf'); if (r){ e.stopPropagation(); if (m.picking.refresh[pickWho][+r.dataset.r]){ Sfx.click(0.3); act({type:'refresh', pi:pickWho, idx:+r.dataset.r}); } return; }
   var c=e.target.closest('.card'); if (!c) return;
-  var k=m.picking.offers[pickWho][+c.dataset.i]; Rules.pick(m,pickWho,+c.dataset.i);
-  log(turnNames[pickWho]+' '+playerLabel(pickWho)+' — '+Rules.DEFS[k].name+' 획득'); Sfx.aug(Rules.DEFS[k].tier);
-  pickWho=-1; document.getElementById('pickBox').style.display='none';
-  if (!checkPick()) afterPick();
+  var who=pickWho; act({type:'pick', pi:who, idx:+c.dataset.i});
 });
-function afterPick(){ document.getElementById('pickBox').style.display='none'; hideOverlay(); updateHud(); renderAug(); beginTurn(); }
+function afterPick(){ ['pickBox','waitBox'].forEach(function(id){ document.getElementById(id).style.display='none'; }); hideOverlay(); updateHud(); renderAug(); if (!m.pending) beginTurn(); }
 
 // ---------- 증강 그리기 ----------
 function drawBoardMods(){
@@ -1444,42 +1865,47 @@ function updateTurn(dt){
   if (ai){
     ai.t+=dt;
     if (ai.phase==='think' && !ai.augDone && ai.t>=0.45){
-      ai.augDone=true; ai.queue=Rules.aiAugments(m,m.players[m.turn].level); if (ai.queue.length){ ai.phase='aug'; ai.t=0; } return;
+      ai.augDone=true; ai.queue=Rules.aiAugments(m,m.players[m.turn].level||'normal'); if (ai.queue.length){ ai.phase='aug'; ai.t=0; } return;
     }
     if (ai.phase==='aug'){
       if (ai.t<0.6) return; ai.t=0; var qa=ai.queue.shift();
       if (!qa){ ai.phase='think'; ai.t=99; return; }
-      doAug(qa.key,qa.args); if (m.pending){ ai=null; } return;
+      act({type:'aug', pi:m.turn, key:qa.key, args:qa.args||{}}); if (m.pending){ ai=null; } return;
     }
-    if (ai.phase==='think' && ai.t>=Rules.LEVELS[m.players[m.turn].level].think){
-      ai.choice=Rules.aiChoose(m,m.players[m.turn].level); ai.phase='pull'; ai.t=0;
+    if (ai.phase==='think' && ai.t>=(ai.auto?0.3:Rules.LEVELS[m.players[m.turn].level||'normal'].think)){
+      ai.choice=Rules.aiChoose(m,m.players[m.turn].level||'normal'); ai.phase='pull'; ai.t=0;
       var s=P.findStone(world,ai.choice.inp.id), sp=w2s(s.x,s.y);
       aim={id:s.id, ang:ai.choice.ang, pull:0, sx:sp.x, sy:sp.y, rawPrev:null, ai:true};
     } else if (ai.phase==='pull'){
       var k=Math.min(1,ai.t/0.55); if (aim) aim.pull=ai.choice.pull*smooth(k);
-      if (ai.t>=0.75){ var inp=ai.choice.inp; aim=null; ai=null; fireInput(inp); }
+      if (ai.t>=(ai.auto?0.3:0.75)){ var inp=ai.choice.inp, who=m.turn; aim=null; ai=null; act({type:'shot', pi:who, inp:inp}); }
     }
     return;
   }
-  if (overlayOpen()) return;
+  if (m.players[m.turn].type!=='human') return;
+  if (overlayOpen() && controls(m.turn)) return;
   var before=Math.ceil(turnTime); turnTime-=dt; var after=Math.ceil(turnTime);
   if (after!==before) updateHud();
-  if (turnTime<=0){ aim=null; log(turnNames[m.turn]+' 시간 초과 — 약하게 랜덤 튕김'); fireInput(Rules.timeoutInput(m)); }
+  if (turnTime<=0 && authority() && !timeoutSent){ timeoutSent=true; aim=null; act({type:'timeout', pi:m.turn}); }
 }
+var timeoutSent=false;
 function overlayOpen(){ return !document.getElementById('overlay').classList.contains('hide'); }
 function hideOverlay(){ document.getElementById('overlay').classList.add('hide'); }
-function showMenu(){ mode='menu'; ai=null; aim=null; targeting=null; document.getElementById('pickBox').style.display='none'; renderAug(); document.getElementById('menuBox').style.display=''; document.getElementById('resultBox').style.display='none'; document.getElementById('overlay').classList.remove('hide'); }
-function augNames(o){ return m.aug[o].list.map(function(a){ return TIER_ICON[Rules.DEFS[a.key].tier]+Rules.DEFS[a.key].name; }).join('<br>')||'-'; }
+function showMenu(){ mode='menu'; ai=null; aim=null; targeting=null; ['pickBox','waitBox','lobbyBox','resultBox'].forEach(function(id){ document.getElementById(id).style.display='none'; }); renderAug(); document.getElementById('menuMsg').textContent=''; document.getElementById('menuBox').style.display=''; document.getElementById('overlay').classList.remove('hide'); }
+function augNames(pi){ return m.aug[pi].list.map(function(a){ return TIER_ICON[Rules.DEFS[a.key].tier]+Rules.DEFS[a.key].name; }).join('<br>')||'-'; }
 function showResult(){
-  resultShown=true; var w=m.winner, st=m.stats;
-  var reasons={wipe:turnNames[1-w]+' 알 전멸', suicide:turnNames[1-w]+'이(가) 마지막 알을 스스로 떨어뜨림', simul:'동시 낙하 — 마지막에 튕긴 '+turnNames[1-w]+' 패배', resign:turnNames[1-w]+' 기권'};
-  document.getElementById('resTitle').innerHTML=turnNames[w]+' <b>승리!</b>';
-  document.getElementById('resSub').textContent=reasons[m.reason]+' · 흑 '+playerLabel(0)+' vs 백 '+playerLabel(1);
-  function row(n,a,b){ return '<tr><td>'+n+'</td><td>'+a+'</td><td>'+b+'</td></tr>'; }
-  document.getElementById('resStats').innerHTML='<tr><th></th><th>흑 '+playerLabel(0)+'</th><th>백 '+playerLabel(1)+'</th></tr>'+
-    row('남은 알',Rules.alive(m,0),Rules.alive(m,1))+row('떨어뜨린 상대 알',st.knocked[0],st.knocked[1])+row('스스로 떨어뜨림',st.selfOut[0],st.selfOut[1])+
-    row('최다 연속 성공',st.bestStreak[0],st.bestStreak[1])+row('가장 강한 샷',Math.round(st.maxPower[0]/10)+'%',Math.round(st.maxPower[1]/10)+'%')+row('샷 수',st.shots[0],st.shots[1])+row('증강',augNames(0),augNames(1));
-  document.getElementById('menuBox').style.display='none'; document.getElementById('pickBox').style.display='none'; document.getElementById('resultBox').style.display='';
+  resultShown=true; var w=m.winner, st=m.stats, n=m.players.length;
+  var reasons={wipe:'상대 알 전멸', suicide:'상대가 마지막 알을 스스로 떨어뜨림', simul:'동시 낙하 — 마지막에 튕긴 쪽 패배', resign:'상대 기권'};
+  document.getElementById('resTitle').innerHTML=ownerName(w)+' <b>승리!</b>';
+  document.getElementById('resSub').textContent=(m.nO>2?'마지막까지 살아남음':reasons[m.reason])+' · '+modeText();
+  function row(name,f){ var h='<tr><td>'+name+'</td>'; for (var i=0;i<n;i++) h+='<td>'+f(i)+'</td>'; return h+'</tr>'; }
+  var head='<tr><th></th>'; for (var i=0;i<n;i++) head+='<th'+(m.players[i].owner===w?' class="win"':'')+'>'+badgeHtml(i)+'<br>'+ownerName(m.players[i].owner)+'<br><small>'+playerLabel(i)+'</small></th>'; head+='</tr>';
+  document.getElementById('resStats').innerHTML=head+
+    row('남은 알',function(i){ return Rules.alive(m,m.players[i].owner); })+row('떨어뜨린 상대 알',function(i){ return st.knocked[i]; })+row('스스로 떨어뜨림',function(i){ return st.selfOut[i]; })+
+    row('최다 연속',function(i){ return st.bestStreak[i]; })+row('가장 강한 샷',function(i){ return Math.round(st.maxPower[i]/10)+'%'; })+row('샷 수',function(i){ return st.shots[i]; })+row('증강',augNames);
+  document.getElementById('resultBox').classList.toggle('wide',n>2);
+  ['menuBox','pickBox','waitBox','lobbyBox'].forEach(function(id){ document.getElementById(id).style.display='none'; }); document.getElementById('resultBox').style.display='';
+  document.getElementById('btnAgain').textContent=online()?(isHost()?'방으로':'방으로 (대기)'):'다시 하기';
   document.getElementById('overlay').classList.remove('hide');
 }
 
@@ -1488,7 +1914,8 @@ var FIN={ slow:0.4, lead:72, zoom:1.75, zoomDouble:1.3, hold:1.0, banner:2.4, ou
 function smooth(t){ t=t<0?0:t>1?1:t; return t*t*(3-2*t); }
 // 샷 직후 결과를 미리 계산 — 결정론이라 실제 재생과 똑같음
 function planFinale(wd){
-  var before=[alive(0),alive(1)], sim=P.cloneWorld(wd), cnt=[before[0],before[1]], hits=[];
+  var nO=nOwners(), before=[], cnt=[], hits=[], sim=P.cloneWorld(wd);
+  for (var o=0;o<nO;o++){ before.push(alive(o)); cnt.push(before[o]); }
   for (var i=0;i<240*20 && !P.isSettled(sim);i++){
     P.step(sim);
     for (var k=0;k<sim.events.length;k++){ var e=sim.events[k]; if (e.type!=='out') continue;
@@ -1497,10 +1924,13 @@ function planFinale(wd){
     sim.events=[];
   }
   if (!hits.length) return null;
-  var both=(cnt[0]===0&&cnt[1]===0), fx=0, fy=0;
+  var left=[]; for (o=0;o<nO;o++) if (cnt[o]>0) left.push(o);
+  if (left.length>1) return null;            // 아직 경기가 안 끝남 (난전 탈락)
+  var shooterOwner=sim.lastShooter, both=left.length===0, fx=0, fy=0;
   hits.forEach(function(h){ fx+=h.x; fy+=h.y; }); fx/=hits.length; fy/=hits.length;
+  var winner=both ? (hits.map(function(h){ return h.owner; }).filter(function(x){ return x!==shooterOwner; })[0]) : left[0];
   return { step:hits[hits.length-1].step, firstStep:hits[0].step, x:fx, y:fy, both:both,
-           loser:hits[hits.length-1].owner, shooter:wd.lastShooter, after:-1, done:false };
+           loser:hits[hits.length-1].owner, winner:winner, shooter:shooterOwner, after:-1, done:false };
 }
 function cineProgress(){ // 0 → 1 (슬로·확대 진입 정도)
   if (!cine) return 0;
@@ -1537,8 +1967,9 @@ function drawCineOverlay(cam){
   if (cine.after>=FIN.hold){
     var t=cine.after-FIN.hold, pop=t<0.25?0.6+0.55*smooth(t/0.25):1.15-0.15*smooth((t-0.25)/0.2);
     var al=cam.k, txt, sub;
-    if (cine.both){ txt='동시 낙하!'; sub=turnNames[cine.shooter]+' 마지막에 튕겨서 패배'; }
-    else { txt=turnNames[1-cine.loser]+' 승리!'; sub=turnNames[cine.loser]+' 알 전멸'; }
+    var nm=function(o){ return mode==='match'?ownerName(o):turnNames[o]; };
+    if (cine.both){ txt='동시 낙하!'; sub=nm(cine.shooter)+' 마지막에 튕겨서 패배 · '+nm(cine.winner)+' 승리'; }
+    else { txt=nm(cine.winner)+' 승리!'; sub=nm(cine.loser)+' 알 전멸'; }
     g.save(); g.globalAlpha=al; g.translate(CW/2,CH*0.42); g.scale(pop,pop);
     g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round';
     g.font='96px Jua, sans-serif'; g.lineWidth=16; g.strokeStyle='#1d2a4d'; g.strokeText(txt,0,0);
@@ -1589,11 +2020,11 @@ function draw(){
 }
 function roundRectPath(x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
 function drawStone(s){
-  var p=w2s(s.x,s.y), R=s.r*S, kind=s.owner===0?'black':'white';
+  var p=w2s(s.x,s.y), R=s.r*S, kind=ownerKind(s.owner);
   // 그림자
   g.fillStyle='rgba(30,15,0,0.32)'; g.beginPath(); g.ellipse(p.x+2.5,p.y+4.5,R*1.02,R*TILT*1.02,0,0,Math.PI*2); g.fill();
   // 옆면 (두께)
-  g.fillStyle=kind==='black'?'#050506':'#a9a294';
+  g.fillStyle=kind==='black'?'#050506':kind==='white'?'#a9a294':shade(OWN_COL[+kind[1]][1],-0.55);
   g.beginPath(); g.ellipse(p.x,p.y+3.2,R,R*TILT,0,0,Math.PI*2); g.fill();
   // 윗면 (회전 반영)
   var spr=sprites[kind], sz=spr.width/dpr*(s.r/P.STONE_R);
@@ -1602,7 +2033,7 @@ function drawStone(s){
   if (mode==='match') drawStoneMods(s,p,R);
   // 하이라이트는 회전 무관하게 (흑돌 은은하게)
   var can=!moving()&&!aim&&!cine&&!targeting&&canControl(s);
-  if (targeting && !moving()){ var tt=targeting.type, okT=(tt==='own'||(tt==='ownmove'&&!targeting.picks.length))?s.owner===m.turn:(tt==='opp'||tt==='opp2')?s.owner!==m.turn:false;
+  if (targeting && !moving()){ var co=Rules.curOwner(m), tt=targeting.type, okT=(tt==='own'||(tt==='ownmove'&&!targeting.picks.length))?s.owner===co:(tt==='opp'||tt==='opp2')?s.owner!==co:false;
     if (okT){ g.strokeStyle=(targeting.picks.indexOf(s.id)>=0)?'#d8463b':'rgba(255,90,60,'+(0.5+0.4*Math.sin(performance.now()/150))+')'; g.lineWidth=3; g.beginPath(); g.ellipse(p.x,p.y,R+5,(R+5)*TILT,0,0,Math.PI*2); g.stroke(); } }
   if ((hover===s&&can) || (aim&&aim.id===s.id)){
     g.strokeStyle='#ffd34d'; g.lineWidth=3; g.beginPath(); g.ellipse(p.x,p.y,R+4,(R+4)*TILT,0,0,Math.PI*2); g.stroke();
@@ -1637,7 +2068,7 @@ function drawAim(){
     if (m.shotMods.scope){ var hit=P.firstHit(world,s,dx,dy,140), hp=w2s(hit.x,hit.y), st0=w2s(s.x+dx*s.r,s.y+dy*s.r);
       g.strokeStyle='rgba(255,255,255,0.9)'; g.lineWidth=2; g.setLineDash([6,6]); g.beginPath(); g.moveTo(st0.x,st0.y); g.lineTo(hp.x,hp.y); g.stroke(); g.setLineDash([]);
       if (hit.stone){ g.beginPath(); g.ellipse(hp.x,hp.y,s.r*S,s.r*S*TILT,0,0,Math.PI*2); g.stroke(); } }
-    else if (Rules.has(m,m.turn,'aimsense')){ var a0=w2s(s.x+dx*s.r,s.y+dy*s.r), a1=w2s(s.x+dx*(s.r+40),s.y+dy*(s.r+40));
+    else if (Rules.hasP(m,m.turn,'aimsense')){ var a0=w2s(s.x+dx*s.r,s.y+dy*s.r), a1=w2s(s.x+dx*(s.r+40),s.y+dy*(s.r+40));
       g.strokeStyle='rgba(255,255,255,0.75)'; g.lineWidth=3; g.lineCap='round'; g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(a1.x,a1.y); g.stroke(); g.lineCap='butt'; }
   }
   // 힘 게이지
@@ -1650,23 +2081,30 @@ function drawAim(){
 // ---------- HUD ----------
 function dots(n,total,c){ var s=''; for (var i=0;i<total;i++) s+='<span class="pip '+c+(i<n?'':' lost')+'"></span>'; return s; }
 function updateHud(){
-  var total=m?Math.max(m.count,alive(0),alive(1)):Math.max(5,alive(0),alive(1));
-  document.getElementById('cntB').innerHTML=dots(alive(0),total,'b');
-  document.getElementById('cntW').innerHTML=dots(alive(1),total,'w');
-  var tm=document.getElementById('timer'), bar=document.getElementById('timerBar');
+  var nO=nOwners(), total=5, html='';
+  for (var o=0;o<nO;o++) total=Math.max(total, m?m.count:5, alive(o));
+  if (nO>2) total=Math.max(m.count, (function(){ var x=0; for (var q=0;q<nO;q++) x=Math.max(x,alive(q)); return x; })());
+  for (o=0;o<nO;o++){ var col=ownerCss(o,nO), n=alive(o), dead=m&&m.eliminated&&m.eliminated[o];
+    html+='<span class="cgrp'+(dead?' dead':'')+'"><span class="stoneIcon" style="background:'+col+'"></span>';
+    if (mode==='match' && m && m.mode!=='team' && nO===2) html+='<span class="pname">'+playerLabel(o)+'</span>';
+    if (nO>2) html+='<span class="pname">'+n+'</span>';
+    else { html+='<span class="count">'; for (var i=0;i<total;i++) html+='<span class="pip" style="background:'+(i<n?col:'transparent')+'"'+(i<n?'':' data-lost="1"')+'></span>'; html+='</span>'; }
+    html+='</span>'; }
+  document.getElementById('counts').innerHTML=html;
+  var tm=document.getElementById('timer'), bar=document.getElementById('timerBar'), ti=document.getElementById('turnIcon');
   if (mode==='match' && m){
-    document.getElementById('nameB').textContent=playerLabel(0); document.getElementById('nameW').textContent=playerLabel(1);
-    document.getElementById('turnText').textContent=m.over?turnNames[m.winner]+' 승리!':turnNames[m.turn]+' 차례 · '+playerLabel(m.turn);
-    document.getElementById('turnIcon').className='stoneIcon '+((m.over?m.winner:m.turn)===0?'black':'white');
-    var human=!m.over && m.players[m.turn].type==='human', sec=Math.max(0,Math.ceil(turnTime));
+    var wo=m.over?m.winner:Rules.curOwner(m);
+    document.getElementById('turnText').innerHTML=m.over?ownerName(m.winner)+' 승리!':(m.picking?'증강 고르는 중':badgeHtml(m.turn)+' '+ownerName(wo)+' 차례 · '+playerLabel(m.turn)+(controls(m.turn)&&online()?' (나)':''));
+    ti.style.background=ownerCss(wo,m.nO);
+    var human=!m.over && !m.picking && m.players[m.turn].type==='human', sec=Math.max(0,Math.ceil(turnTime));
     tm.textContent=human?sec+'초':''; tm.style.color=sec<=5?'#d8463b':'';
-    bar.style.display=human?'block':'none'; bar.style.transform='scaleX('+Math.max(0,turnTime/Rules.TURN_TIME)+')';
+    bar.style.display=human?'block':'none'; bar.style.transform='scaleX('+Math.max(0,Math.min(1,turnTime/Rules.TURN_TIME))+')';
     bar.style.background=sec<=5?'#d8463b':'#2f9e5b';
   } else {
-    document.getElementById('nameB').textContent=''; document.getElementById('nameW').textContent=''; tm.textContent=''; bar.style.display='none';
+    tm.textContent=''; bar.style.display='none';
     var free=document.getElementById('optFree').checked;
     document.getElementById('turnText').textContent=free?'자유 연습':turnNames[turn]+' 차례';
-    document.getElementById('turnIcon').className='stoneIcon '+(turn===0?'black':'white');
+    ti.style.background=ownerCss(turn,2);
   }
 }
 function log(t){ var d=document.createElement('div'); d.textContent=t; var L=document.getElementById('log'); L.prepend(d); while (L.children.length>60) L.lastChild.remove(); }
@@ -1681,18 +2119,37 @@ document.getElementById('mute').onchange=function(e){ Sfx.setMute(e.target.check
 document.querySelectorAll('.seg').forEach(function(seg){ seg.addEventListener('click',function(e){ var b=e.target.closest('button'); if (!b) return;
   seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on',x===b); }); }); });
 function segVal(k){ return document.querySelector('.seg[data-k="'+k+'"] button.on').dataset.v; }
-document.getElementById('btnStart').onclick=function(){ Sfx.init(); startMatch({opp:segVal('opp'), color:+segVal('color'), count:+segVal('count'), chain:segVal('chain')==='1', aug:segVal('aug')==='1'}); };
+document.getElementById('btnStart').onclick=function(){ Sfx.init(); startMatch({mode:segVal('mode'), n:+segVal('ffan'), opp:segVal('opp'), color:+segVal('color'), count:+segVal('count'), chain:segVal('chain')==='1', aug:segVal('aug')==='1'}); };
+document.querySelector('.seg[data-k="mode"]').addEventListener('click',function(){ var md=segVal('mode');
+  document.getElementById('ffanRow').style.display=md==='ffa'?'':'none'; document.getElementById('colorRow').style.display=md==='ffa'?'none':'';
+  document.querySelector('.seg[data-k="opp"] button[data-v="human"]').style.display=md==='1v1'?'':'none';
+  if (md!=='1v1' && segVal('opp')==='human') document.querySelector('.seg[data-k="opp"] button[data-v="normal"]').click(); });
+document.getElementById('btnHost').onclick=function(){ Sfx.init(); hostCreate(); };
+document.getElementById('btnJoin').onclick=function(){ Sfx.init(); var c=(document.getElementById('codeIn').value||'').trim(); if (c.length<4){ document.getElementById('menuMsg').textContent='방 코드를 입력하세요'; return; } clientJoin(c); };
+document.getElementById('btnCopy').onclick=function(){ var el=document.getElementById('lobbyLink'); el.select(); try{ navigator.clipboard.writeText(el.value); }catch(e){ document.execCommand('copy'); } lobbyStatus('링크를 복사했어요! 친구에게 보내세요'); };
+document.getElementById('btnLobbyStart').onclick=function(){ if (isHost()) hostStart(); };
+document.getElementById('btnLobbyLeave').onclick=function(){ netReset(); showMenu(); };
+document.getElementById('lobbyHostOpts').addEventListener('click',function(e){ var b=e.target.closest('button'); if (!b||!isHost()) return; var seg=b.closest('.seg'); if (!seg) return;
+  var L=Net.lobby, k=seg.dataset.k, v=b.dataset.v;
+  if (k==='lmode'){ L.mode=v; L.n=v==='ffa'?Math.max(3,L.n):L.n; } if (k==='ln') L.n=+v; if (k==='lcount') L.count=+v; if (k==='laug') L.aug=v==='1'; if (k==='lchain') L.chain=v==='1'; if (k==='lai') L.ai=v;
+  if (k==='lmode'||k==='ln') resizeSlots(); pushLobby(); });
+document.getElementById('lobbyChatIn').addEventListener('keydown',function(e){ if (e.key==='Enter') sendChat('lobbyChatIn'); });
+document.getElementById('chatIn').addEventListener('keydown',function(e){ e.stopPropagation(); if (e.key==='Enter') sendChat('chatIn'); });
+document.querySelectorAll('.tab').forEach(function(b){ b.onclick=function(){ setTab(b.dataset.tab); }; });
+try{ document.getElementById('nameIn').value=localStorage.getItem('alk_name')||''; }catch(e){}
 document.getElementById('btnPractice').onclick=function(){ Sfx.init(); hideOverlay(); document.getElementById('log').innerHTML=''; reset(); };
-document.getElementById('btnAgain').onclick=function(){ Sfx.init(); startMatch(lastOpts); };
-document.getElementById('btnToMenu').onclick=showMenu;
-document.getElementById('btnMenu').onclick=showMenu;
+document.getElementById('btnAgain').onclick=function(){ Sfx.init(); if (online()){ Net.started=false; m=null; mode='lobby'; showLobby(); if (isHost()) pushLobby(); else lobbyStatus('방장이 다시 시작하길 기다리는 중…'); return; } startMatch(lastOpts); };
+document.getElementById('btnToMenu').onclick=function(){ netReset(); showMenu(); };
+document.getElementById('btnMenu').onclick=function(){ if (online() && !confirmLeave()) return; netReset(); showMenu(); };
+function confirmLeave(){ return window.__autoplay || window.confirm('방에서 나갈까요?'); }
 document.getElementById('btnResign').onclick=function(){ if (mode!=='match'||!m||m.over||m.pending) return;
-  var me=isHumanTurn()?m.turn:(m.players[0].type==='human'?0:1); m.over=true; m.winner=1-me; m.reason='resign'; ai=null; aim=null;
-  log(turnNames[me]+' 기권'); updateHud(); showResult(); };
+  var me=-1; if (controls(m.turn)) me=m.turn; else m.players.forEach(function(p,i){ if (me<0 && controls(i)) me=i; }); if (me<0) return;
+  act({type:'resign', pi:me}); };
 window.addEventListener('resize',resize);
 resize(); reset(); document.getElementById('log').innerHTML=''; showMenu();
+if (urlQ.get('room')){ document.getElementById('codeIn').value=urlQ.get('room'); document.getElementById('menuMsg').textContent='초대받은 방: '+urlQ.get('room')+' — 이름을 정하고 참가를 누르세요'; document.getElementById('joinHint').style.display=''; }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){});
-window.__game={Rules:Rules, renderAug:function(){renderAug();}, setTurnTime:function(t){turnTime=t;}, kick:function(){ beginTurn(); }, get m(){return m;}, get mode(){return mode;}, startMatch:startMatch, get world(){return world;}, get cine(){return cine;}, camera:function(){return camera();}, P:P, fireTest:function(id,ang,pull){ var s=P.findStone(world,id); var sp=w2s(s.x,s.y); aim={id:id,ang:ang,pull:pull,sx:sp.x,sy:sp.y,rawPrev:null}; fire(); }, w2s:w2s};
+window.__game={Net:Net, act:function(a){act(a);}, controls:function(i){return controls(i);}, Rules:Rules, renderAug:function(){renderAug();}, setTurnTime:function(t){turnTime=t;}, kick:function(){ beginTurn(); }, get m(){return m;}, get mode(){return mode;}, startMatch:startMatch, get world(){return world;}, get cine(){return cine;}, camera:function(){return camera();}, P:P, fireTest:function(id,ang,pull){ var s=P.findStone(world,id); var sp=w2s(s.x,s.y); aim={id:id,ang:ang,pull:pull,sx:sp.x,sy:sp.y,rawPrev:null}; fire(); }, w2s:w2s};
 requestAnimationFrame(function(t){ lastT=t; tick(t); });
 })();
 </script>

@@ -3,14 +3,20 @@
 'use strict';
 const path = require('path');
 const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
-const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
+const file = path.resolve(process.argv[2]);
+const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); const PEERJS_SRC = require('fs').readFileSync(_pp.slice(0, _pp.indexOf('node_modules') + 12) + '/peerjs/dist/peerjs.min.js', 'utf8'); const out = process.argv[3] || '.';
 (async () => {
   const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new',
     args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 1600, height: 1000 });
   const errors = [];
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // 외부 CDN(PeerJS·글꼴)은 테스트 환경에서 막혀 있으므로 PeerJS는 로컬 사본으로 대체
+  await page.setRequestInterception(true);
+  page.on('request', r => { const u = r.url();
+    if (u.includes('peerjs.min.js')) r.respond({ status: 200, contentType: 'application/javascript', body: PEERJS_SRC });
+    else if (u.startsWith('file:') || u.startsWith('data:')) r.continue(); else r.abort(); });
+  page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|net::/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('file://' + file, { waitUntil: 'load' });
   await new Promise(r => setTimeout(r, 800));
@@ -85,7 +91,7 @@ const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
   const match = { humanShot: await page.evaluate(() => window.__game.m.stats.shots[0]), aiShot, timeoutFired };
 
   // AI 대 AI 한 판 끝까지 (결과 화면까지)
-  await page.evaluate(() => { const g = window.__game; g.startMatch({ opp: 'hard', color: 0, count: 5, chain: true, aug: false }); g.m.players[0] = { type: 'ai', level: 'normal' }; g.kick(); });
+  await page.evaluate(() => { const g = window.__game; g.startMatch({ opp: 'hard', color: 0, count: 5, chain: true, aug: false }); g.m.players[0].type = 'ai'; g.m.players[0].level = 'normal'; g.kick(); });
   let done = false, t0 = Date.now();
   while (!done && Date.now() - t0 < 150000) { await new Promise(r => setTimeout(r, 500)); done = await page.evaluate(() => !document.getElementById('overlay').classList.contains('hide') && document.getElementById('resultBox').style.display !== 'none'); }
   await page.screenshot({ path: out + '/shot_result.png' });
@@ -118,12 +124,19 @@ const file = path.resolve(process.argv[2]); const out = process.argv[3] || '.';
   const augUI = { pickShown, picked, wallOk, kingOk, effDone };
   await page.evaluate(() => document.getElementById('btnMenu').click());
 
+  // 6인 난전 (최대 인원·최대 알 개수) 성능 + 화면
+  await page.evaluate(() => { const g = window.__game; g.startMatch({ mode: 'ffa', n: 6, opp: 'normal', aug: false, chain: true }); g.m.players[0].type = 'ai'; g.kick(); });
+  const ffa = await page.evaluate(() => new Promise(res => { let n = 0, worst = 0, last = performance.now(); const t0 = last;
+    function f(t) { n++; worst = Math.max(worst, t - last); last = t; if (t - t0 < 6000) requestAnimationFrame(f); else res({ fps: n / 6, worstMs: Math.round(worst), shots: window.__game.m.shots, stones: window.__game.m.wd.stones.length }); } requestAnimationFrame(f); }));
+  await page.screenshot({ path: out + '/shot_ffa6.png' });
+  await page.evaluate(() => document.getElementById('btnMenu').click());
+
   // 작은 창 대응
   await page.setViewport({ width: 1280, height: 720 });
   await new Promise(r => setTimeout(r, 1500));
   await page.screenshot({ path: out + '/shot_small.png' });
 
-  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin, match, aiGame, augUI }, null, 1));
+  console.log(JSON.stringify({ errors, firstShot: st, escCancelNoShot: st2 === pos2.steps, fps, finale: fin, match, aiGame, augUI, ffa }, null, 1));
   await browser.close();
   process.exit(errors.length || !Object.values(augUI).every(Boolean) || !match.aiShot || !match.timeoutFired || !aiGame.finished || fin.maxZoom < 1.5 || !fin.bannerShown || !fin.endedClean ? 1 : 0);
 })();
