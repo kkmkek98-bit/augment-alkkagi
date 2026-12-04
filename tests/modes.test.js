@@ -74,5 +74,34 @@ console.log('[7-c] 직렬화 (멀티 스냅샷 보정용)');
   ok(!r1.err && !r2.err && m.shots === 7, '이어 친 샷 정상', 'shots=' + m.shots);
   ok(R.matchHash(copy) === R.matchHash(m), '복원한 상태에서 이어서 쳐도 결과 동일', R.matchHash(m));
 }
+console.log('[7-d] 판 모양 (v14)');
+{
+  const inB = m => { const b = m.wd.bounds; return m.wd.stones.every(s => s.x - s.r >= b.x0 && s.x + s.r <= b.x1 && s.y - s.r >= b.y0 && s.y + s.r <= b.y1); };
+  const inHole = m => m.wd.stones.some(s => (m.wd.holes || []).some(h => Math.hypot(s.x - h.x, s.y - h.y) < h.r + s.r));
+  for (const bd of Object.keys(R.BOARDS)) {
+    for (const cfg of [{ mode: '1v1', players: [AI('easy'), AI('easy')] }, { mode: 'ffa', players: [AI('easy'), AI('easy'), AI('easy'), AI('easy'), AI('easy'), AI('easy')] }]) {
+      const m = R.newMatch(Object.assign({ board: bd, seed: 11, augments: false }, cfg));
+      ok(m.board === bd && inB(m) && !overlap(m) && !inHole(m), R.BOARDS[bd].name + ' ' + cfg.players.length + '인 배치: 판 안·겹침 없음·구멍 밖');
+    }
+    const m = R.newMatch({ board: bd, seed: 21, players: [AI('normal'), AI('normal')] });
+    const g = play(m, 300); ok(m.over && !g.err, R.BOARDS[bd].name + ' AI 1판 끝까지 (증강 켬)', g.n + '샷' + (g.err ? ' err=' + g.err : ''));
+  }
+  // 구멍: 굴러 들어가면 낙하
+  let m = R.newMatch({ board: 'hole', seed: 3, augments: false, players: [AI('easy'), AI('easy')] });
+  let s0 = m.wd.stones.find(s => s.owner === m.players[m.turn].owner && s.x > 150 && s.x < 270) || m.wd.stones.find(s => s.owner === m.players[m.turn].owner);
+  const h = m.wd.holes[0], L = Math.hypot(h.x - s0.x, h.y - s0.y);
+  R.runShot(m, { id: s0.id, dx: Math.round((h.x - s0.x) / L * 10000), dy: Math.round((h.y - s0.y) / L * 10000), p: 800 }); shots++;
+  ok(P.findStone(m.wd, s0.id).out, '구멍 판: 구멍으로 굴러간 알은 떨어짐');
+  // 기둥: 정면으로 맞으면 튕겨 나옴 (기둥 통과 X)
+  m = R.newMatch({ board: 'pillar', seed: 3, augments: false, players: [AI('easy'), AI('easy')] });
+  const st = m.wd.stones.find(s => s.owner === m.players[m.turn].owner); st.x = 210; st.y = 330;
+  R.runShot(m, { id: st.id, dx: 0, dy: -10000, p: 700 }); shots++;
+  ok(!st.out && st.y > 225 + 70, '기둥 판: 기둥에 막혀 반대편으로 못 넘어감', 'y=' + st.y.toFixed(1));
+  // 직렬화에 판 정보 유지
+  const c = R.deserialize(R.serialize(m)); ok(c.board === 'pillar' && c.wd.walls.filter(w => w.fixed).length === 4 && R.matchHash(c) === R.matchHash(m), '판 정보 직렬화 유지');
+  m = R.newMatch({ board: 'narrow', seed: 3, augments: false, players: [AI('easy'), AI('easy')] });
+  const sn = m.wd.stones.filter(s => s.owner === m.players[m.turn].owner).sort((a, b) => b.x - a.x)[0]; R.runShot(m, { id: sn.id, dx: 10000, dy: 0, p: 1000 }); shots++;
+  ok(P.findStone(m.wd, sn.id).out, '좁은 판: 옆 경계(x 345mm) 넘으면 낙하');
+}
 console.log('\n결과: ' + games + '판, ' + shots + '샷, 실패 ' + fails + '건');
 process.exit(fails ? 1 : 0);

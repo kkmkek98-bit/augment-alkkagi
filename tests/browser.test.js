@@ -137,7 +137,34 @@ const _pp = require.resolve(process.env.PUPPETEER_PATH || 'puppeteer-core'); con
   let effDone = false; for (let i = 0; i < 60 && !effDone; i++) { await new Promise(r => setTimeout(r, 100)); effDone = await page.evaluate(() => !window.__game.m.pending && window.__game.m.turn === 0); }
   await page.screenshot({ path: out + '/shot_aug_panel.png' });
   const augUI = { pickShown, refreshed, picked, wallOk, kingOk, effDone };
+  // v14: 알 정보 툴팁 · 증강 범위 미리보기 · 상대 증강 알림
+  await page.evaluate(() => { const g = window.__game; g.Rules.grant(g.m, 0, 'bomb'); g.Rules.grant(g.m, 0, 'heavy'); g.renderAug(); });
+  const hp = await page.evaluate(() => { const g = window.__game, s = g.P.findStone(g.world, 2), p = g.w2s(s.x, s.y); const r = document.getElementById('board').getBoundingClientRect(); return { x: r.left + p.x * r.width / 1230, y: r.top + p.y * r.height / 930 }; });
+  await page.mouse.move(hp.x, hp.y); await new Promise(r => setTimeout(r, 200));
+  const tip = await page.evaluate(() => { const g = window.__game; return g.hover ? g.stoneLines(g.hover).map(l => l.t) : null; });
+  await page.screenshot({ path: out + '/shot_tooltip.png' });
+  await page.hover('.aug[data-k="bomb"]'); await new Promise(r => setTimeout(r, 200));
+  const chip = await page.evaluate(() => window.__game.chipHover);
+  await page.screenshot({ path: out + '/shot_preview.png' });
+  await page.mouse.move(5, 5);
+  // 상대(AI) 증강 사용 → 배너·칩 깜빡임·로그
+  const alertOk = await page.evaluate(() => { const g = window.__game, m = g.m; g.Rules.grant(m, 1, 'mirror'); m.turn = 1; g.doAugApply(1, 'mirror', {}); m.turn = 0;
+    const el = document.getElementById('augAlert'); return el.classList.contains('show') && /거울/.test(el.textContent) && !!document.querySelector('.aug.flash[data-k="mirror"]') && /⚠/.test(document.getElementById('log').firstChild.textContent); });
+  await new Promise(r => setTimeout(r, 300)); await page.screenshot({ path: out + '/shot_alert.png' });
+  augUI.tooltip = !!tip && tip.some(t => /왕알/.test(t)) && tip.some(t => /증강:/.test(t)); augUI.chipPreview = !!chip && chip.k === 'bomb'; augUI.oppAlert = alertOk;
+  augUI.tipText = tip && tip.join(' / ');
   await page.evaluate(() => document.getElementById('btnMenu').click());
+
+  // v14 판 모양: 메뉴에서 고르고 시작 → 화면 캡처
+  const boards = {};
+  for (const bd of ['hole', 'narrow', 'pillar', 'fence']) {
+    await page.evaluate(() => document.getElementById('btnMenu').click());
+    await page.click('.seg[data-k="board"] button[data-v="' + bd + '"]'); await page.click('.seg[data-k="aug"] button[data-v="0"]'); await page.click('#btnStart'); await new Promise(r => setTimeout(r, 400));
+    boards[bd] = await page.evaluate(b => window.__game.m.board === b && !!document.getElementById('board'), bd);
+    await page.screenshot({ path: out + '/shot_board_' + bd + '.png' });
+  }
+  await page.evaluate(() => document.getElementById('btnMenu').click()); await page.click('.seg[data-k="board"] button[data-v="basic"]');
+  augUI.boards = Object.values(boards).every(Boolean);
 
   // 6인 난전 (최대 인원·최대 알 개수) 성능 + 화면
   await page.evaluate(() => { const g = window.__game; g.startMatch({ mode: 'ffa', n: 6, opp: 'normal', aug: false, chain: true }); g.m.players[0].type = 'ai'; g.kick(); });
