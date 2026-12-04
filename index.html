@@ -120,6 +120,12 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
 .hi{flex:1;background:linear-gradient(160deg,#fff7dc,#f6e2a8);border:3px solid var(--navy);border-radius:16px;box-shadow:0 4px 0 var(--navy);padding:8px 10px;text-align:center}
 .hi1{font-size:17px;color:#6a5a3c}.hi2{font-size:19px;margin-top:4px;line-height:1.35}.hi2 b{color:var(--red);font-weight:normal}
 #resultBox{width:760px}
+#roomGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px}
+.room{font-family:var(--font);border:3px solid var(--navy);border-radius:14px;background:#fffaf0;color:var(--navy);padding:6px 4px;cursor:pointer;box-shadow:0 3px 0 var(--navy);display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.room b{font-weight:normal;font-size:19px}.room small{font-size:12px;color:#6a5a3c}
+.room.empty{background:#eaf6ea}.room.open{background:#fff1b8}.room.busy{background:#e9e4dc;opacity:.7}
+.room.invited{outline:4px solid var(--red)}
+.room:active{transform:translateY(2px);box-shadow:0 1px 0 var(--navy)}
 #version{position:absolute;right:20px;bottom:8px;color:#8d97bd;font-size:13px;font-family:sans-serif}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -201,13 +207,13 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
       <div class="online">
         <div class="otitle">🌐 온라인 (각자 노트북으로)</div>
         <div class="opt"><span>내 이름</span><input id="nameIn" maxlength="8" placeholder="이름 (8자)"></div>
-        <div class="opt"><button class="btn" id="btnHost">방 만들기</button><span style="flex:1"></span><input id="codeIn" maxlength="6" placeholder="방 코드" style="width:130px;text-transform:uppercase"><button class="btn green" id="btnJoin">참가</button></div>
-        <div id="joinHint" style="display:none" class="sub">⬆ 초대 링크로 들어왔어요</div>
+        <div class="opt" style="margin:4px 0"><span>방 목록 <small id="roomScan" style="font-size:14px;color:#8a7a5a"></small></span><button class="btn mini" id="btnRooms">↻ 새로고침</button></div>
+        <div id="roomGrid"></div>
         <div id="menuMsg" class="msg"></div>
       </div>
     </div>
     <div class="modal" id="lobbyBox" style="display:none">
-      <h2>방 <b id="lobbyCode"></b></h2>
+      <h2><b id="lobbyCode"></b></h2>
       <div class="sub" id="lobbyTitle"></div>
       <div class="opt"><input id="lobbyLink" readonly style="flex:1"><button class="btn mini" id="btnCopy">링크 복사</button></div>
       <div id="lobbyStatus" class="msg"></div>
@@ -242,7 +248,7 @@ table.stats th.win{background:#fff1b8;border-radius:8px}
       </div>
     </div>
   </div>
-  <div id="version">augment-alkkagi v12</div>
+  <div id="version">augment-alkkagi v13</div>
 </div>
 
 <!-- ===================== 물리 엔진 (결정론) ===================== -->
@@ -1322,7 +1328,7 @@ function startMatch(o){
 }
 function matchUI(){
   document.getElementById('practiceCtl').style.display='none'; document.getElementById('btnResign').style.display='';
-  document.getElementById('panelTitle').textContent=online()?'대국 · 방 '+Net.code:'대국';
+  document.getElementById('panelTitle').textContent=online()?'대국 · '+Net.code+'번방':'대국';
   document.getElementById('log').innerHTML=''; targeting=null; splash=null; popups=[];
   document.getElementById('helpPanel').style.display='none'; document.getElementById('modeLabel').textContent=modeText()+(online()?' · 온라인':'');
   document.getElementById('tabs').style.display=online()?'':'none'; setTab('log');
@@ -1515,19 +1521,22 @@ function broadcast(msg){ for (var k in Net.conns) sendTo(Net.conns[k],msg); }
 function getName(){ var v=(document.getElementById('nameIn').value||'').trim().slice(0,8); if (!v) v='플레이어'; try{ localStorage.setItem('alk_name',v); }catch(e){} return v; }
 
 // ---------- 방장 ----------
-function hostCreate(){
-  netReset(); Net.role='host'; Net.myCid=myCid(); Net.myName=getName(); Net.code=randCode();
+function roomId(n){ return NET_PREFIX+'room'+n; }
+function hostCreate(n){
+  probeStop(); netReset(); Net.role='host'; Net.myCid=myCid(); Net.myName=getName(); Net.code=String(n);
   Net.lobby={ mode:'1v1', n:2, count:5, aug:true, chain:true, ai:'normal', first:'0', hostCid:Net.myCid, slots:[{cid:Net.myCid, name:Net.myName}, null] };
   showLobby(); lobbyStatus('방 만드는 중…');
-  var peer=new Peer(NET_PREFIX+Net.code, peerOpts()); Net.peer=peer;
-  peer.on('open',function(){ lobbyStatus('친구에게 초대 링크를 보내세요!'); renderLobby(); });
-  peer.on('error',function(e){ if (e.type==='unavailable-id'){ Net.code=randCode(); peer.destroy(); hostCreate(); return; } lobbyStatus('연결 오류: '+e.type); });
+  var peer=new Peer(roomId(n), peerOpts()); Net.peer=peer;
+  peer.on('open',function(){ lobbyStatus('방을 만들었어요! 친구들은 메뉴에서 '+n+'번방을 누르면 들어와요'); renderLobby(); });
+  peer.on('error',function(e){ if (e.type==='unavailable-id'){ clientJoin(n); return; } lobbyStatus('연결 오류: '+e.type); });
   peer.on('connection',function(conn){
+    if (conn.metadata && conn.metadata.probe){ conn.on('open',function(){ sendTo(conn,{t:'info', info:roomInfo()}); setTimeout(function(){ try{ conn.close(); }catch(e){} },800); }); return; }
     conn.on('data',function(msg){ hostRecv(conn,msg); });
     conn.on('close',function(){ if (conn._cid){ if (Net.conns[conn._cid]===conn) delete Net.conns[conn._cid]; hostLeft(conn._cid); } });
   });
   Net.timers.push(setInterval(hostBeat,1000));
 }
+function roomInfo(){ var L=Net.lobby; return { mode:L.mode, n:L.slots.length, filled:L.slots.filter(Boolean).length, started:!!Net.started, cids:(Net.started&&m?m.players.map(function(p){ return p.cid||''; }):L.slots.map(function(x){ return x?x.cid:''; })), host:(L.slots.filter(function(x){ return x&&x.cid===L.hostCid; })[0]||{}).name||'' }; }
 function lobbySlotsFor(mode,n){ return mode==='1v1'?2:mode==='team'?4:n; }
 function resizeSlots(){ var L=Net.lobby, k=lobbySlotsFor(L.mode,L.n); while (L.slots.length<k) L.slots.push(null);
   // 넘치는 참가자는 빈자리 없으면 관전 대기
@@ -1592,16 +1601,16 @@ function validAction(a){
 }
 
 // ---------- 참가자 ----------
-function clientJoin(code){
-  netReset(); Net.role='client'; Net.myCid=myCid(); Net.myName=getName(); Net.code=code.toUpperCase();
+function clientJoin(n){
+  probeStop(); netReset(); Net.role='client'; Net.myCid=myCid(); Net.myName=getName(); Net.code=String(n);
   showLobby(); lobbyStatus('방에 들어가는 중…');
   var peer=new Peer(peerOpts()); Net.peer=peer;
   peer.on('open',function(){ connectHost(); });
-  peer.on('error',function(e){ if (e.type==='peer-unavailable'){ if (Net.reconnecting) return; lobbyStatus('방을 찾을 수 없어요 (코드 확인)'); } else lobbyStatus('연결 오류: '+e.type); });
+  peer.on('error',function(e){ if (e.type==='peer-unavailable'){ if (Net.reconnecting) return; lobbyStatus('방이 사라졌어요 — 메뉴에서 다시 골라 주세요'); } else lobbyStatus('연결 오류: '+e.type); });
   Net.timers.push(setInterval(clientBeat,2000));
 }
 function connectHost(){
-  var conn=Net.peer.connect(NET_PREFIX+Net.code,{reliable:true}); Net.conn=conn;
+  var conn=Net.peer.connect(roomId(Net.code),{reliable:true}); Net.conn=conn;
   conn.on('open',function(){ Net.reconnecting=false; Net.hostSeen=performance.now(); sendTo(conn,{t:'hello', cid:Net.myCid, name:Net.myName}); });
   conn.on('data',function(msg){ Net.hostSeen=performance.now(); clientRecv(msg); });
   conn.on('close',function(){ if (Net.role!=='client' || Net.closedByHost) return; Net.reconnecting=true; chatSys('방장과 연결이 끊겼어요 — 다시 연결 중…');
@@ -1617,7 +1626,7 @@ function clientRecv(msg){
   switch(msg.t){
     case 'welcome': Net.lobby=msg.lobby; renderLobby(); lobbyStatus('방장이 시작하길 기다리는 중…'); break;
     case 'lobby': Net.lobby=msg.lobby; renderLobby(); break;
-    case 'full': alertBack('방이 꽉 찼어요.'); break;
+    case 'full': alertBack(Net.started?'그 방은 이미 게임 중이에요.':'방이 꽉 찼어요.'); break;
     case 'start': Net.started=true; Net.applied=0; Net.queue=[]; beginNetMatch(msg.cfg); break;
     case 'act': Net.queue.push(msg); break;
     case 'hash': Net.hostHashes[msg.n]=msg.h; checkHash(msg.n); break;
@@ -1629,7 +1638,7 @@ function clientRecv(msg){
 }
 function applySnap(msg){
   m=Rules.deserialize(msg.state); world=m.wd; Net.applied=msg.seq; Net.settleNo=msg.n; Net.started=true;
-  if (mode!=='match'){ mode='match'; matchUI(); resultShown=false; overT=0; log('대국에 다시 들어왔어요 (방 '+Net.code+')'); }
+  if (mode!=='match'){ mode='match'; matchUI(); resultShown=false; overT=0; log('대국에 다시 들어왔어요 ('+Net.code+'번방)'); }
   Net.queue=Net.queue.filter(function(q){ return q.seq>msg.seq; }); Net.snaps++;
   aim=null; ai=null; cine=null; falling=[]; wasMoving=!P.isSettled(world)&&!!m.pending; turnTime=Rules.TURN_TIME;
   updateHud(); renderAug(); if (m.picking) checkPick(); else if (!m.over) hideOverlay();
@@ -1654,6 +1663,49 @@ function netReset(){
   Net.hostHashes={}; Net.myHashes={}; Net.hashLog=[]; Net.settleNo=0; Net.lastSeen={}; Net.hostSeen=0; Net.reconnecting=false; Net.closedByHost=false; Net.needSnap=null;
 }
 function alertBack(text){ netReset(); showMenu(); document.getElementById('menuMsg').textContent=text; }
+
+// ---------- 방 목록 (1~10번방, 서버 없이 방 번호마다 정해진 연결 이름) ----------
+var ROOMS=10, Probe={peer:null, st:{}, timer:null, gen:0};
+function probeStop(){ clearInterval(Probe.timer); Probe.timer=null; try{ if (Probe.peer) Probe.peer.destroy(); }catch(e){} Probe.peer=null; }
+function probeStart(){ if (typeof Peer==='undefined'){ document.getElementById('roomScan').textContent='(온라인 기능을 불러오지 못했어요)'; renderRooms(); return; }
+  if (!Probe.timer) Probe.timer=setInterval(function(){ if (mode==='menu') probeRooms(); },6000); probeRooms(); }
+function probeRooms(){
+  if (typeof Peer==='undefined') return;
+  var gen=++Probe.gen; document.getElementById('roomScan').textContent='확인 중…';
+  function run(p){
+    for (var n=1;n<=ROOMS;n++) (function(n){
+      if (Probe.st[n]===undefined) Probe.st[n]={wait:true};
+      var done=false, c=p.connect(roomId(n),{metadata:{probe:true}, reliable:true});
+      c.on('data',function(msg){ if (msg&&msg.t==='info'){ done=true; Probe.st[n]=msg.info; renderRooms(); } try{ c.close(); }catch(e){} });
+      setTimeout(function(){ if (!done && gen===Probe.gen){ Probe.st[n]={empty:true}; renderRooms(); } try{ c.close(); }catch(e){} },2500);
+    })(n);
+    setTimeout(function(){ if (gen===Probe.gen) document.getElementById('roomScan').textContent=''; },2600);
+  }
+  if (Probe.peer && Probe.peer.open && !Probe.peer.destroyed){ run(Probe.peer); return; }
+  try{ if (Probe.peer) Probe.peer.destroy(); }catch(e){}
+  var p=new Peer(peerOpts()); Probe.peer=p;
+  p.on('open',function(){ run(p); });
+  p.on('error',function(e){ if (e.type==='peer-unavailable'){ var mm=/room(\d+)/.exec(e.message||''); if (mm){ Probe.st[+mm[1]]={empty:true}; renderRooms(); } }
+    else if (e.type==='network'||e.type==='server-error'||e.type==='socket-error'){ document.getElementById('roomScan').textContent='(서버 연결 실패 — 새로고침)'; } });
+}
+function renderRooms(){
+  var g=document.getElementById('roomGrid'), inv=+(urlQ.get('room')||0);
+  if (g.children.length!==ROOMS){ var h0=''; for (var k=1;k<=ROOMS;k++) h0+='<button class="room" data-room="'+k+'"></button>'; g.innerHTML=h0; }
+  for (var n=1;n<=ROOMS;n++){ var st=Probe.st[n]||{wait:true}, cls='room', txt;
+    if (st.wait) txt='<small>확인 중</small>';
+    else if (st.empty) { txt='<small>비었음 · 방 만들기</small>'; cls+=' empty'; }
+    else if (st.started && (st.cids||[]).indexOf(myCid())>=0) { txt='<small>게임 중 · 다시 들어가기</small>'; cls+=' open'; }
+    else if (st.started) { txt='<small>게임 중 · '+MODE_NAME[st.mode]+'</small>'; cls+=' busy'; }
+    else { txt='<small>대기 '+st.filled+'/'+st.n+' · '+MODE_NAME[st.mode]+'</small><small>'+esc(st.host||'')+'</small>'; cls+=' open'; }
+    if (n===inv) cls+=' invited';
+    var btn=g.children[n-1], inner='<b>'+n+'번방</b>'+txt;   // 버튼은 그대로 두고 내용만 바꿈 (누르는 중에 사라지지 않게)
+    if (btn.className!==cls) btn.className=cls; if (btn.innerHTML!==inner) btn.innerHTML=inner; }
+}
+document.getElementById('roomGrid').addEventListener('click',function(e){ var b=e.target.closest('.room'); if (!b) return; Sfx.init();
+  var n=+b.dataset.room, st=Probe.st[n]||{};
+  if (st.started && (st.cids||[]).indexOf(myCid())<0){ document.getElementById('menuMsg').textContent=n+'번방은 게임 중이에요. 다른 방을 골라 주세요.'; return; }
+  if (st.empty) hostCreate(n); else clientJoin(n); });
+document.getElementById('btnRooms').onclick=function(){ Probe.st={}; renderRooms(); probeRooms(); };
 
 // ---------- 행동 파이프라인 ----------
 function act(a){
@@ -1685,7 +1737,7 @@ function beginNetMatch(cfg){
   setTimeout(function(){ if (m) log(ownerName(m.players[m.turn].owner)+' 선공'); },0);
   lastOpts=null; mode='match';
   m=Rules.newMatch(cfg); world=m.wd; history=[]; clearFx(); resultShown=false; overT=0;
-  matchUI(); log('대국 시작 — '+modeText()+' · 방 '+Net.code);
+  matchUI(); log('대국 시작 — '+modeText()+' · '+Net.code+'번방');
   hideOverlay(); updateHud(); renderAug(); if (!checkPick()) beginTurn();
 }
 
@@ -1696,7 +1748,7 @@ function lobbyStatus(t){ document.getElementById('lobbyStatus').textContent=t; }
 var MODE_NAME={'1v1':'1대1', team:'팀전 2대2', ffa:'난전'};
 function renderLobby(){
   var L=Net.lobby; if (!L) return; var host=isHost();
-  document.getElementById('lobbyCode').textContent=Net.code;
+  document.getElementById('lobbyCode').textContent=Net.code+'번방';
   document.getElementById('lobbyLink').value=inviteLink();
   document.getElementById('lobbyHostOpts').style.display=host?'':'none';
   document.getElementById('btnLobbyStart').style.display=host?'':'none';
@@ -1947,7 +1999,7 @@ function updateTurn(dt){
 var timeoutSent=false;
 function overlayOpen(){ return !document.getElementById('overlay').classList.contains('hide'); }
 function hideOverlay(){ document.getElementById('overlay').classList.add('hide'); }
-function showMenu(){ mode='menu'; ai=null; aim=null; targeting=null; ['pickBox','waitBox','lobbyBox','resultBox'].forEach(function(id){ document.getElementById(id).style.display='none'; }); renderAug(); document.getElementById('menuMsg').textContent=''; document.getElementById('menuBox').style.display=''; document.getElementById('overlay').classList.remove('hide'); }
+function showMenu(){ setTimeout(probeStart,50); mode='menu'; ai=null; aim=null; targeting=null; ['pickBox','waitBox','lobbyBox','resultBox'].forEach(function(id){ document.getElementById(id).style.display='none'; }); renderAug(); document.getElementById('menuMsg').textContent=''; document.getElementById('menuBox').style.display=''; document.getElementById('overlay').classList.remove('hide'); }
 function augNames(pi){ return m.aug[pi].list.map(function(a){ return TIER_ICON[Rules.DEFS[a.key].tier]+Rules.DEFS[a.key].name; }).join('<br>')||'-'; }
 var replayStart=null, replay=null;
 function startReplay(){
@@ -2203,8 +2255,6 @@ document.querySelector('.seg[data-k="mode"]').addEventListener('click',function(
   document.getElementById('ffanRow').style.display=md==='ffa'?'':'none'; document.getElementById('colorRow').style.display=md==='ffa'?'none':''; document.getElementById('firstRow').style.display=md==='ffa'?'none':'';
   document.querySelector('.seg[data-k="opp"] button[data-v="human"]').style.display=md==='1v1'?'':'none';
   if (md!=='1v1' && segVal('opp')==='human') document.querySelector('.seg[data-k="opp"] button[data-v="normal"]').click(); });
-document.getElementById('btnHost').onclick=function(){ Sfx.init(); hostCreate(); };
-document.getElementById('btnJoin').onclick=function(){ Sfx.init(); var c=(document.getElementById('codeIn').value||'').trim(); if (c.length<4){ document.getElementById('menuMsg').textContent='방 코드를 입력하세요'; return; } clientJoin(c); };
 document.getElementById('btnCopy').onclick=function(){ var el=document.getElementById('lobbyLink'); el.select(); try{ navigator.clipboard.writeText(el.value); }catch(e){ document.execCommand('copy'); } lobbyStatus('링크를 복사했어요! 친구에게 보내세요'); };
 document.getElementById('btnSwap').onclick=function(){ if (!isHost()) return; var L=Net.lobby, sl=L.slots;
   if (L.mode==='1v1') L.slots=[sl[1],sl[0]]; else if (L.mode==='team') L.slots=[sl[1],sl[0],sl[3],sl[2]]; else return;
@@ -2231,7 +2281,8 @@ document.getElementById('btnResign').onclick=function(){ if (mode!=='match'||!m|
   act({type:'resign', pi:me}); };
 window.addEventListener('resize',resize);
 resize(); reset(); document.getElementById('log').innerHTML=''; showMenu();
-if (urlQ.get('room')){ document.getElementById('codeIn').value=urlQ.get('room'); document.getElementById('menuMsg').textContent='초대받은 방: '+urlQ.get('room')+' — 이름을 정하고 참가를 누르세요'; document.getElementById('joinHint').style.display=''; }
+if (urlQ.get('room')){ document.getElementById('menuMsg').textContent='초대받은 방: '+urlQ.get('room')+'번방 — 이름을 쓰고 '+urlQ.get('room')+'번방을 누르세요'; }
+renderRooms(); probeStart();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){});
 window.__game={Net:Net, act:function(a){act(a);}, controls:function(i){return controls(i);}, Rules:Rules, renderAug:function(){renderAug();}, setTurnTime:function(t){turnTime=t;}, kick:function(){ beginTurn(); }, get m(){return m;}, get mode(){return mode;}, startMatch:startMatch, get world(){return world;}, get cine(){return cine;}, camera:function(){return camera();}, P:P, fireTest:function(id,ang,pull){ var s=P.findStone(world,id); var sp=w2s(s.x,s.y); aim={id:id,ang:ang,pull:pull,sx:sp.x,sy:sp.y,rawPrev:null}; fire(); }, w2s:w2s};
 requestAnimationFrame(function(t){ lastT=t; tick(t); });

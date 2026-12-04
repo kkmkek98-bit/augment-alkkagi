@@ -31,13 +31,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   const base = 'http://localhost:8123/index.html?peerhost=localhost&peerport=9123&peerpath=/alk';
   const H = await open('방장', base);
-  await H.page.click('#btnHost');
+  // 방 목록이 뜰 때까지 (빈 방 확인)
+  let empty3 = false; for (let i = 0; i < 30 && !empty3; i++) { await sleep(300); empty3 = await H.page.evaluate(() => !!document.querySelector('.room.empty[data-room="3"]')); }
+  ok(empty3, '방 목록 1~10번방 표시, 3번방 비었음');
+  await H.page.screenshot({ path: out + '/multi_rooms.png' });
+  await H.page.click('.room[data-room="3"]');
   let link = ''; for (let i = 0; i < 40 && !link; i++) { await sleep(200); link = await H.page.evaluate(() => window.__game.Net.peer && window.__game.Net.peer.open ? document.getElementById('lobbyLink').value : ''); }
-  ok(!!link && link.includes('room='), '방 만들기 + 초대 링크', link.replace(/peerhost.*$/, '…'));
+  ok(!!link && link.includes('room=3'), '빈 방 눌러서 방장 되기 + 초대 링크', link.replace(/peerhost.*$/, '…'));
   await H.page.click('.seg[data-k="lmode"] button[data-v="team"]');
   const C1 = await open('철수', link), C2 = await open('영희', link);
-  ok(await C1.page.evaluate(() => document.getElementById('codeIn').value.length === 6), '초대 링크로 열면 방 코드 자동 입력');
-  await C1.page.click('#btnJoin'); await sleep(800); await C2.page.click('#btnJoin');
+  let open3 = false; for (let i = 0; i < 30 && !open3; i++) { await sleep(300); open3 = await C1.page.evaluate(() => !!document.querySelector('.room.open.invited[data-room="3"]')); }
+  ok(open3, '참가자 화면: 3번방 "대기 중" 표시 + 초대받은 방 강조', await C1.page.evaluate(() => document.querySelector('.room[data-room="3"]').innerText.replace(/\n/g, ' ')));
+  await C1.page.click('.room[data-room="3"]'); await sleep(800);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await C2.page.evaluate(() => !!document.querySelector('.room.open[data-room="3"]'))) break; }
+  await C2.page.click('.room[data-room="3"]');
   let slots = 0; for (let i = 0; i < 40 && slots < 3; i++) { await sleep(250); slots = await H.page.evaluate(() => window.__game.Net.lobby.slots.filter(Boolean).length); }
   ok(slots === 3, '참가자 2명 입장 (팀전 4자리 중 1자리 AI)', slots + '명');
   await C1.page.evaluate(() => { document.getElementById('lobbyChatIn').value = '안녕!'; document.getElementById('lobbyChatIn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
@@ -77,7 +84,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const s1 = await settled(H); for (let i = 0; i < 20; i++) { await sleep(1000); if (await settled(H) > s1 + 1 || await H.page.evaluate(() => window.__game.m.over)) break; }
   ok(await settled(H) > s1 || await H.page.evaluate(() => window.__game.m.over), '인계 후 경기 계속 진행');
   // 재접속 → 사람으로 복귀 + 상태 동기화
-  const C2b = await open('영희', link, c2cid); await C2b.page.click('#btnJoin');
+  const C2b = await open('영희', link, c2cid);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await C2b.page.evaluate(() => !!document.querySelector('.room[data-room="3"]:not(.empty)') && !document.querySelector('.room[data-room="3"] small').textContent.includes('확인'))) break; }
+  await C2b.page.evaluate(() => { window.__game && 0; }); await C2b.page.evaluate(() => { document.querySelector('.room[data-room="3"]').click(); });
   let back = false; for (let i = 0; i < 20 && !back; i++) { await sleep(500); back = await H.page.evaluate(pi => window.__game.m.players[pi].type === 'human' && !window.__game.m.players[pi].dc, c2pi); }
   ok(back, '재접속 → 다시 사람 차례로 복귀');
   await sleep(500);
